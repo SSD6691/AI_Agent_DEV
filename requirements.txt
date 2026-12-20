@@ -1,0 +1,39 @@
+# requirements.txt - Python packages for assistant_5.py (terminal) and app.py (web, Streamlit).
+# Exact versions that the test suite (tests/run_all.py) passes with.
+# Install:  pip install -r requirements.txt
+# Tested on Python 3.15 and Python 3.12 (Streamlit Community Cloud offers 3.12/3.13).
+
+# --- web app and AI providers ---
+streamlit==1.68.0
+openai==3.74.1
+python-dotenv==1.2.4
+
+# --- maths, time, passwords (toolbox) ---
+numpy==2.5.5
+scipy==1.18.1
+sympy==1.14.0
+tzdata==2026.6
+segno==1.6.6
+
+# --- reading documents (toolbox/document_reader.py) ---
+pypdf==7.4.2
+python-docx==1.2.0
+openpyxl==3.1.5
+python-pptx==1.0.2
+striprtf==0.0.35
+xlrd==2.0.2
+defusedxml==0.7.1
+
+# --- reading images (toolbox/image_reader.py) and drawing avatars (toolbox/avatar.py) ---
+pillow==13.0.0
+pillow_heif==1.9.0
+rawpy==0.28.0
+resvg_py==0.5.0
+pytesseract==0.3.13      # OCR also needs the Tesseract program (packages.txt on Linux hosts)
+
+# --- database (toolbox/database.py): SQLite locally, Postgres when DATABASE_URL is set ---
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+
+# --- optional "Sign in with Google" (st.login needs Authlib) ---
+Authlib==1.6.5

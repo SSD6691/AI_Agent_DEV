@@ -1,0 +1,6 @@
+# requirements-dev.txt - extra packages for running the test suite (not needed to run the app).
+# Install:  pip install -r requirements.txt -r requirements-dev.txt
+# Run:      python tests/run_all.py
+-r requirements.txt
+zxing-cpp==3.2.2         # decodes QR codes in tests/test_app.py
+websockets==17.4         # already installed with streamlit; used by browser screenshot helpers

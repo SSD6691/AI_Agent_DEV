@@ -1,0 +1,9 @@
+# never commit secrets or local files
+.env
+.venv/
+__pycache__/
+.cache/
+Archive/
+.streamlit/secrets.toml
+Output_Files/avatar_gallery.html
+data/

@@ -1,0 +1,18 @@
+# .streamlit/config.toml - settings for the Assistant 5 web app (streamlit run app.py)
+[server]
+maxUploadSize = 25          # MB per file (the app also checks this itself)
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#4F46E5"     # white button text meets WCAG AA contrast
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F3FF"
+textColor = "#1E293B"
+font = "sans serif"
+
+[client]
+toolbarMode = "viewer"      # hide the Deploy button and developer menu from visitors

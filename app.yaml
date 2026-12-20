@@ -1,0 +1,36 @@
+# app.yaml - runs the Assistant 5 web app (app.py) as a Databricks App.
+#
+# Databricks Apps installs requirements.txt, sets the port and address for Streamlit itself
+# (STREAMLIT_SERVER_PORT / STREAMLIT_SERVER_ADDRESS) and puts its own workspace sign-in in front
+# of the app. Visitors then sign in to Assistant 5 with their own account as usual.
+#
+# Steps (see SHARING.md for details):
+#   1. Put the project in a workspace Git folder (or upload it).
+#   2. Compute -> Apps -> Create app -> Custom; choose the project folder as the source.
+#   3. Add these app RESOURCES of type "Secret" (each pointing to a key in a secret scope), using
+#      exactly these resource keys:  openai-api-key  (required)
+#                                    database-url    (recommended: Neon or Lakebase Postgres)
+#                                    auth-secret     (recommended: long random text)
+#      Optional e-mail: smtp-password (and set SMTP_USER below).
+#   4. Deploy. The app's file system is temporary, so without DATABASE_URL accounts and history
+#      are lost on every restart. Tesseract (text in pictures) is not available on Databricks Apps.
+#
+# "valueFrom" must match a resource key of the app; remove a block if you did not add that resource.
+
+command: ["streamlit", "run", "app.py"]
+
+env:
+  - name: OPENAI_API_KEY
+    valueFrom: openai-api-key
+  - name: DATABASE_URL
+    valueFrom: database-url
+  - name: AUTH_SECRET
+    valueFrom: auth-secret
+  # - name: SMTP_PASSWORD
+  #   valueFrom: smtp-password
+  # - name: SMTP_USER
+  #   value: "yourname@gmail.com"
+  - name: ADMIN_EMAILS
+    value: "you@example.com"
+  - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
+    value: "false"

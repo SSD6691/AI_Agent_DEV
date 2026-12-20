@@ -1,0 +1,382 @@
+"""
+app_pages/admin.py
+
+"Admin" page of the web app (admin accounts only; the role is re-checked in the database on every run).
+
+Tabs:
+    Overview          - key numbers (accounts, tokens, AI calls, waiting requests), tokens per day,
+                        the biggest users and usage per AI model. The panels are parallel fragments,
+                        so their database queries load at the same time.
+    Renewal requests  - approve (add tokens, or start a fresh allowance; any amount) or reject the
+                        requests users sent; the user is e-mailed the decision.
+    Users             - find an account; set or add to its allowance (or make it unlimited),
+                        suspend / re-activate it, make it an admin or a normal user.
+    Audit log         - every admin action and important account change.
+    E-mail            - the mail settings (password never shown), the outbox (e-mails saved while
+                        SMTP is not set up) and a test e-mail.
+
+Accounts become admins through ADMIN_EMAILS (comma-separated e-mails in the secrets / .env) or
+here, by another admin. This file is run by st.navigation (app.py) as a page script.
+"""
+
+import streamlit as st
+
+from toolbox import ToolboxError, auth, database, mailer, quotas
+from webui import session
+
+
+def _when(value):
+    """
+    A short date/time for tables.
+
+    Inputs:
+        value (datetime | None): The time.
+
+    Returns:
+        str: "YYYY-MM-DD HH:MM" or "".
+    """
+    try:
+        return value.strftime("%Y-%m-%d %H:%M") if value else ""
+    except AttributeError:
+        return str(value or "")
+
+
+# ---------------------------------------------------------------------------
+# Overview (parallel fragments: each panel queries the database on its own thread)
+# ---------------------------------------------------------------------------
+@st.fragment(parallel=True)
+def key_numbers():
+    """
+    Accounts, tokens and calls in the last 30 days, and waiting renewal requests.
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    try:
+        from datetime import datetime, timedelta, timezone
+        since = datetime.now(timezone.utc) - timedelta(days=30)
+        recent = database.usage_summary(since=since)
+        total = database.usage_summary()
+        pending = len(quotas.pending_requests())
+        columns = st.columns(4)
+        columns[0].metric("Accounts", f"{database.count_users():,}", border=True)
+        columns[1].metric("Tokens (30 days)", f"{recent['total_tokens']:,}", border=True,
+                          help=f"All time: {total['total_tokens']:,} tokens")
+        columns[2].metric("AI calls (30 days)", f"{recent['calls']:,}", border=True,
+                          help=f"Input {recent['input_tokens']:,} · output {recent['output_tokens']:,}")
+        columns[3].metric("Waiting requests", pending, border=True)
+        if recent.get("cost_estimate"):
+            st.caption(f"Estimated OpenAI cost (30 days): about ${recent['cost_estimate']:.2f}")
+    except ToolboxError as error:
+        st.error(f"Could not load the key numbers: {error}")
+
+
+@st.fragment(parallel=True)
+def usage_chart():
+    """
+    Tokens per day for all users (last 30 days).
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    try:
+        days = database.usage_by_day(days=30)
+        st.markdown("##### Tokens per day (all users, last 30 days)")
+        if days:
+            st.bar_chart([{"day": d["day"], "input": d["input_tokens"], "output": d["output_tokens"]} for d in days],
+                         x="day", y=["input", "output"], x_label="Day", y_label="Tokens",
+                         alt="Bar chart of input and output tokens used per day by all users")
+        else:
+            st.caption("No usage yet.")
+    except ToolboxError as error:
+        st.error(f"Could not load the chart: {error}")
+
+
+@st.fragment(parallel=True)
+def top_users():
+    """
+    The accounts that used the most tokens.
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    try:
+        rows = database.usage_by_user(limit=20)
+        st.markdown("##### Biggest users")
+        st.dataframe([{"e-mail": r["email"], "calls": r["calls"], "input": r["input_tokens"],
+                       "output": r["output_tokens"], "total": r["total_tokens"],
+                       "allowance": "unlimited" if r["quota_tokens"] is None else r["quota_tokens"],
+                       "used of allowance": r["used_tokens"]} for r in rows],
+                     hide_index=True, alt="Accounts that used the most tokens")
+    except ToolboxError as error:
+        st.error(f"Could not load the users: {error}")
+
+
+@st.fragment(parallel=True)
+def model_usage():
+    """
+    Usage per AI model.
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    try:
+        rows = database.usage_by_model()
+        st.markdown("##### Per AI model")
+        st.dataframe([{"AI": f"{r['provider']} {r['model']}", "calls": r["calls"], "input": r["input_tokens"],
+                       "output": r["output_tokens"], "total": r["total_tokens"],
+                       "cost (est.)": round(r["cost_estimate"] or 0, 4)} for r in rows],
+                     hide_index=True, alt="Tokens and estimated cost per AI model")
+    except ToolboxError as error:
+        st.error(f"Could not load the models: {error}")
+
+
+def overview_tab():
+    """
+    The dashboard: four independent panels loaded in parallel.
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    with st.skeleton(height=130):
+        key_numbers()
+    with st.skeleton(height=330):
+        usage_chart()
+    left, right = st.columns(2)
+    with left, st.skeleton(height=300):
+        top_users()
+    with right, st.skeleton(height=300):
+        model_usage()
+
+
+# ---------------------------------------------------------------------------
+# Renewal requests
+# ---------------------------------------------------------------------------
+def requests_tab(admin):
+    """
+    Approve or reject waiting token renewal requests; show decided ones.
+
+    Inputs:
+        admin (dict): The signed-in admin.
+
+    Returns:
+        None.
+    """
+    pending = quotas.pending_requests()
+    if not pending:
+        st.success("No requests are waiting.")
+    for request in pending:
+        rid = request["id"]
+        try:
+            info = quotas.status(request["user_id"])
+        except ToolboxError:
+            info = None
+        with st.container(border=True, key=f"request_{rid}"):
+            st.markdown(f"**{request['email']}** asks for **{int(request['requested_tokens']):,}** tokens "
+                        f"· sent {_when(request['created_at'])}")
+            if request.get("reason"):
+                st.caption(f"Reason: {request['reason']}")
+            if info:
+                st.caption("Now: " + quotas.describe(info))
+            granted = st.number_input("Tokens to grant", min_value=1, max_value=quotas.MAX_REQUEST,
+                                      value=int(request["requested_tokens"]), step=1_000, key=f"grant_{rid}")
+            fresh = st.checkbox("Start a fresh allowance (used tokens back to 0, allowance = this amount)",
+                                key=f"fresh_{rid}")
+            note = st.text_input("Note for the user (optional)", max_chars=500, key=f"note_{rid}")
+            left, right = st.columns(2)
+            if left.button("Approve", type="primary", icon=":material/check:", key=f"approve_{rid}"):
+                try:
+                    quotas.decide_renewal(admin["id"], rid, True, granted_tokens=int(granted), note=note,
+                                          reset_usage=fresh)
+                    st.toast(f"Approved – {request['email']} was e-mailed.", icon=":material/check:")
+                    st.rerun()
+                except ToolboxError as error:
+                    st.error(str(error))
+            if right.button("Reject", icon=":material/close:", key=f"reject_{rid}"):
+                try:
+                    quotas.decide_renewal(admin["id"], rid, False, note=note)
+                    st.toast(f"Rejected – {request['email']} was e-mailed.", icon=":material/close:")
+                    st.rerun()
+                except ToolboxError as error:
+                    st.error(str(error))
+    decided = [r for r in database.list_renewal_requests(limit=100) if r["status"] != "pending"]
+    if decided:
+        st.markdown("##### Decided")
+        st.dataframe([{"decided": _when(r.get("decided_at")), "e-mail": r["email"], "asked": r["requested_tokens"],
+                       "status": r["status"], "granted": r.get("granted_tokens"), "note": r.get("admin_note") or ""}
+                      for r in decided], hide_index=True, alt="Token renewal requests that were already decided")
+
+
+# ---------------------------------------------------------------------------
+# Users
+# ---------------------------------------------------------------------------
+def users_tab(admin):
+    """
+    Find an account and change its allowance, status or role.
+
+    Inputs:
+        admin (dict): The signed-in admin.
+
+    Returns:
+        None.
+    """
+    search = st.text_input("Find an account (e-mail or name)", key="admin_search", placeholder="e.g. alex@")
+    users = database.list_users(search=search.strip() or None, limit=200)
+    st.dataframe([{"e-mail": u["email"], "name": u.get("display_name") or "", "role": u["role"],
+                   "status": u["status"], "confirmed": bool(u["is_verified"]),
+                   "allowance": "unlimited" if u.get("quota_tokens") is None else u["quota_tokens"],
+                   "used": u.get("used_tokens") or 0, "last sign-in": _when(u.get("last_login_at"))}
+                  for u in users], hide_index=True, alt="Accounts with role, status and token allowance")
+    if not users:
+        return
+    labels = {u["id"]: u["email"] for u in users}
+    chosen = st.selectbox("Manage account", list(labels), format_func=labels.get, key="admin_user")
+    target = database.get_user(chosen)
+    if not target:
+        return
+    myself = target["id"] == admin["id"]
+    info = quotas.status(target["id"])
+    with st.container(border=True, key="manage_user"):
+        st.markdown(f"**{target['email']}** · {target['role']} · {target['status']}")
+        st.caption("Now: " + quotas.describe(info))
+        st.markdown("###### Token allowance")
+        unlimited = st.checkbox("No limit", value=info["unlimited"], key=f"unlimited_{chosen}")
+        amount = st.number_input("Allowance (tokens)", min_value=0, max_value=1_000_000_000, step=10_000,
+                                 value=int(info["quota_tokens"] or database.DEFAULT_QUOTA), key=f"amount_{chosen}",
+                                 disabled=unlimited)
+        reset = st.checkbox("Also set used tokens back to 0", key=f"reset_{chosen}")
+        left, right = st.columns(2)
+        if left.button("Save allowance", type="primary", key=f"save_quota_{chosen}"):
+            try:
+                quotas.set_user_quota(admin["id"], target["id"], None if unlimited else int(amount), reset_usage=reset)
+                st.toast("Allowance saved.", icon=":material/check:")
+                st.rerun()
+            except ToolboxError as error:
+                st.error(str(error))
+        extra = right.number_input("Add tokens", min_value=1, max_value=quotas.MAX_REQUEST, value=10_000, step=1_000,
+                                   key=f"extra_{chosen}")
+        if right.button("Add", key=f"grant_tokens_{chosen}", disabled=info["unlimited"]):
+            try:
+                quotas.grant_tokens(admin["id"], target["id"], int(extra))
+                st.toast(f"Added {int(extra):,} tokens.", icon=":material/check:")
+                st.rerun()
+            except ToolboxError as error:
+                st.error(str(error))
+        st.markdown("###### Account")
+        left, right = st.columns(2)
+        suspended = target["status"] == "suspended"
+        if left.button("Re-activate" if suspended else "Suspend", key=f"status_{chosen}", disabled=myself,
+                       icon=":material/play_circle:" if suspended else ":material/block:",
+                       help="You cannot suspend your own account." if myself else None):
+            database.update_user(target["id"], status="active" if suspended else "suspended")
+            database.audit(admin["id"], "activate_user" if suspended else "suspend_user", target=f"user:{chosen}")
+            st.rerun()
+        is_admin = target["role"] == "admin"
+        if right.button("Make normal user" if is_admin else "Make admin", key=f"role_{chosen}", disabled=myself,
+                        icon=":material/shield_person:",
+                        help="You cannot change your own role." if myself else None):
+            database.update_user(target["id"], role="user" if is_admin else "admin")
+            database.audit(admin["id"], "set_role", target=f"user:{chosen}",
+                           details={"role": "user" if is_admin else "admin"})
+            st.rerun()
+
+
+# ---------------------------------------------------------------------------
+# Audit log and e-mail
+# ---------------------------------------------------------------------------
+def audit_tab():
+    """
+    The latest admin actions and account changes.
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    rows = database.list_audit(limit=300)
+    if not rows:
+        st.caption("Nothing recorded yet.")
+        return
+    st.dataframe([{"when": _when(r["at"]), "who": r.get("actor_email") or "", "action": r["action"],
+                   "target": r.get("target") or "", "details": str(r.get("details") or "")} for r in rows],
+                 hide_index=True, alt="Audit log of admin actions and account changes")
+
+
+def email_tab(admin):
+    """
+    Mail settings, the outbox and a test e-mail.
+
+    Inputs:
+        admin (dict): The signed-in admin.
+
+    Returns:
+        None.
+    """
+    settings = mailer.settings_summary()
+    if settings["configured"]:
+        st.success(f"E-mail is set up: {settings['user']} via {settings['host']}:{settings['port']}.")
+    else:
+        st.warning("E-mail is not set up: codes and notifications are saved in the outbox below instead of being "
+                   "sent. Set SMTP_USER and SMTP_PASSWORD (for Gmail an App Password) in the secrets or .env.")
+    if st.button("Send me a test e-mail", icon=":material/outgoing_mail:", key="test_mail"):
+        try:
+            subject, text, html_body = mailer.notification_email("Test e-mail from Assistant 5",
+                                                                 ["If you can read this, e-mail sending works."])
+            result = mailer.send_email(admin["email"], subject, text, html_body)
+            st.success("Sent." if result["delivered"] else "Saved to the outbox (e-mail is not set up).")
+        except ToolboxError as error:
+            st.error(str(error))
+    messages = mailer.read_outbox(20)
+    if messages:
+        st.markdown("##### Outbox (newest first)")
+        st.caption("These e-mails were saved instead of sent. They can contain sign-in codes – keep this page private.")
+        for message in messages:
+            with st.expander(f"To {message['to']} · {message['subject']}"):
+                st.text(message["text"])
+
+
+def render():
+    """
+    Draw the Admin page (stops for non-admins).
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    session.apply_look()
+    user = session.refresh_user()
+    if not user or not auth.is_admin(user):
+        st.error("This page is for admins only.")
+        st.stop()
+    st.title("Admin")
+    tabs = st.tabs(["Overview", "Renewal requests", "Users", "Audit log", "E-mail"])
+    with tabs[0]:
+        overview_tab()
+    for tab, part in zip(tabs[1:], (lambda: requests_tab(user), lambda: users_tab(user), audit_tab,
+                                    lambda: email_tab(user))):
+        with tab:
+            try:
+                part()
+            except ToolboxError as error:
+                st.error(f"This part could not be loaded: {error}")
+
+
+render()
