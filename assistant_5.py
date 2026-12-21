@@ -121,8 +121,8 @@ from openai import OpenAI, APIConnectionError, APIStatusError, APITimeoutError, 
 
 try:
     from toolbox import (activity, ai_provider, calculator, database, dice, document_reader, document_search,
-                         formatting, image_reader, parallel, password_generator, quotas, tool_learning,
-                         world_clock, ToolboxError)
+                         formatting, image_reader, model_catalog, model_policy, ollama_manager, parallel,
+                         password_generator, quotas, tool_learning, world_clock, ToolboxError)
     TOOLBOX_IMPORT_ERROR = None
 except ImportError as import_error:   # toolbox folder or one of its libraries missing
     TOOLBOX_IMPORT_ERROR = import_error
@@ -3802,6 +3802,12 @@ PASSWORD COMMANDS:
 AI PROVIDERS (OpenAI first, Ollama as automatic fallback):
   /provider                 show the providers and which one answers next
   /provider openai|ollama   use only that one          /provider auto   switch automatically again
+  /model                    the AI model in use + the recommended ones (OpenAI and on this computer)
+  /model list openai|ollama every model with price / size, and whether it fits this computer
+  /model gpt-6-luna         use that OpenAI model       /model qwen3.5:4b   use that local model
+                            (a local model that is not on this computer is downloaded first, after asking)
+  /model auto               automatic again (OpenAI first, the local model when OpenAI is not available)
+  /model restart            restart Ollama (when a local model is stuck on the CPU and answers slowly)
   /usage                    tokens used this session (OpenAI has a per-session limit)
   /tokens                   your token allowance and all-time usage (saved in the database)
 PRIVACY:
@@ -4130,6 +4136,7 @@ def parse_arguments(argv=None):
     parser.add_argument("--role", help='who the assistant is, e.g. "a patient math teacher"')
     parser.add_argument("--no-memory", action="store_true", help="answer every message on its own")
     parser.add_argument("--no-welcome", action="store_true", help="skip the AI-written welcome message")
+    parser.add_argument("--model", help="AI model to use, e.g. gpt-6-luna or qwen3.5:4b (see /model list)")
     return parser.parse_args(argv)
 
 
@@ -4300,7 +4307,195 @@ def cmd_tokens(parts):
     return "\n".join(lines)
 
 
-WORD_COMMANDS.update({"/provider": cmd_provider, "/usage": cmd_usage, "/tokens": cmd_tokens})
+def guess_provider(name):
+    """
+    Which provider a model name belongs to: OpenAI ("gpt-6-luna", "o3 ...") or a local Ollama model.
+
+    Inputs:
+        name (str): The model name.
+
+    Returns:
+        str: "openai" or "ollama".
+    """
+    text = str(name or "").strip().lower()
+    if model_catalog.openai_info(text) or text.startswith(("gpt-", "chatgpt", "o1", "o3", "o4")):
+        return "openai"
+    return "ollama"
+
+
+def _download_bar(status):
+    """
+    Show download progress on one terminal line (it is rewritten in place).
+
+    Inputs:
+        status (dict): A toolbox/ollama_manager download status.
+
+    Returns:
+        None.
+    """
+    percent = status.get("percent") or 0
+    filled = int(percent / 5)
+    line = f"   [{'█' * filled}{'░' * (20 - filled)}] {ollama_manager.format_progress(status)}"
+    print("\r" + line[:110].ljust(110), end="", flush=True)
+
+
+def _ensure_local_provider(chain, model):
+    """
+    Make sure the chain has a local (Ollama) provider, adding one when .env did not set it up.
+
+    Inputs:
+        chain (ProviderChain): The chain.
+        model (str):           The local model.
+
+    Returns:
+        None.
+    """
+    if chain.model_of("ollama") is None:
+        chain.add_provider(ai_provider.Provider("ollama", ollama_manager.server_url() + "/v1", "ollama", model))
+
+
+def switch_model(name, ask=True):
+    """
+    Use another AI model from now on; a local model that is not on this computer is downloaded first.
+
+    Inputs:
+        name (str):  "auto", an OpenAI model ("gpt-6-luna") or a local model ("qwen3.5:4b").
+        ask (bool):  Ask before downloading (False = download without asking).
+
+    Returns:
+        str: What is used now, e.g. "🧠 Now using OpenAI gpt-6-luna".
+
+    Raises:
+        CommandError: If there is no AI chain, the model cannot be used, or the user says no.
+        ToolboxError: If the download fails.
+    """
+    chain = STATE.get("chain")
+    if chain is None:
+        raise CommandError("No AI provider chain is set up.")
+    choice = str(name or "").strip()
+    if choice.lower() == "auto":
+        text = model_policy.apply_choice(chain, None, "auto")
+        apply_provider_settings()
+        return "🧠 " + text
+    if not model_catalog.clean_model_name(choice):
+        raise CommandError(f"'{choice[:60]}' is not a valid model name.")
+    provider = guess_provider(choice)
+    if provider == "openai":
+        if chain.model_of("openai") is None:
+            raise CommandError("OpenAI is not set up (OPENAI_API_KEY in .env).")
+        if not model_catalog.openai_info(choice):
+            print(f"   (note: {choice} is not in the catalogue - its price is unknown)")
+    else:
+        if not model_catalog.is_chat_model("ollama", choice):
+            info = model_catalog.ollama_info(choice)
+            raise CommandError(f"{choice} cannot be the assistant: {info['why'] if info else 'it cannot use tools'}.")
+        installed = ollama_manager.installed_names()
+        if not ollama_manager.is_installed(choice, names=installed):
+            def confirm(plan):
+                """
+                Show the download plan and ask the user.
+
+                Inputs:
+                    plan (dict): ollama_manager.plan_download() result.
+
+                Returns:
+                    bool: True to download.
+                """
+                size = f"{plan['size_gb']:.1f} GB" if plan["size_gb"] else "an unknown size"
+                print(f"   {plan['name']} is not on this computer: {size}, {plan['fit_text']}.")
+                for warning in plan["warnings"]:
+                    print(f"   ⚠ {warning}")
+                if not ask:
+                    return True
+                return read_input(f"   Download {plan['name']} ({size})? (y/n) : ").lower() in ("y", "yes")
+
+            try:
+                result = ollama_manager.ensure_model(choice, confirm=confirm, progress=_download_bar)
+            finally:
+                print()
+            choice = result["name"]
+        else:
+            choice = ollama_manager.normalise(choice) if ":" not in choice else choice
+        _ensure_local_provider(chain, choice)
+        ollama_manager.preload(choice)               # load it now, so the first question does not wait
+    text = model_policy.apply_choice(chain, None, provider, choice)
+    apply_provider_settings()
+    return f"🧠 Now using {text}  (/model auto to switch automatically again)"
+
+
+def cmd_model(parts):
+    """
+    /model [list openai|ollama | auto | NAME | ollama NAME | openai NAME] - show or change the AI model.
+
+    Inputs:
+        parts (list[str]): The words after /model.
+
+    Returns:
+        str: The current model and recommendations, a model table, or a confirmation.
+
+    Raises:
+        CommandError: In the web app (the sidebar picker is used there), or for an unknown model.
+    """
+    if STATE.get("web"):
+        raise CommandError("In the web app, choose the model in the sidebar (🧠 AI model).")
+    chain = STATE.get("chain")
+    if chain is None:
+        raise CommandError("No AI provider chain is set up.")
+    words = [part for part in parts if part]
+    openai_provider = next((p for p in chain.providers if p.name == "openai"), None)
+    ids = model_policy.openai_model_ids(openai_provider) if openai_provider else None
+    installed = ollama_manager.installed_names()
+    hardware = model_catalog.detect_hardware()
+    if words and words[0].lower() == "restart":
+        status = ollama_manager.restart_server()
+        return f"🧠 Ollama {status.get('version') or ''} restarted ({status.get('models', 0)} model(s))."
+    if words and words[0].lower() == "list":
+        which = (words[1].lower() if len(words) > 1 else "openai")
+        if which not in ("openai", "ollama"):
+            raise CommandError("Usage: /model list openai   or   /model list ollama")
+        if which == "openai":
+            recommended = model_catalog.recommend_openai(ids)
+            lines = [f"🧠 OpenAI models (prices: {model_catalog.PRICE_SOURCE}, checked {model_catalog.PRICES_CHECKED}):"]
+            for row in model_catalog.openai_choices(ids):
+                mark = "▶" if row["name"] == chain.model_of("openai") else " "
+                lines.append(f" {mark} {model_catalog.label('openai', row['name'], row['available'], recommended=recommended)}")
+            return "\n".join(lines)
+        recommended = model_catalog.recommend_ollama(installed, hardware)
+        gpu = f"{hardware['gpu']} {hardware['vram_gb']:.0f} GB" if hardware.get("gpu") else "no NVIDIA GPU"
+        lines = [f"🧠 Local models (this computer: {gpu}, {hardware.get('ram_gb') or '?'} GB memory, "
+                 f"{hardware.get('disk_free_gb') or '?'} GB free disk):"]
+        for row in model_catalog.ollama_choices(installed, hardware):
+            mark = "▶" if row["name"] == chain.model_of("ollama") else " "
+            note = "" if row["usable"] else "   (cannot be the assistant)"
+            lines.append(f" {mark} {model_catalog.label('ollama', row['name'], installed=row['installed'], hardware=hardware, recommended=recommended)}{note}")
+        return "\n".join(lines)
+    if words:
+        if words[0].lower() in ("openai", "ollama") and len(words) > 1:
+            name = words[1]
+            if guess_provider(name) != words[0].lower():
+                raise CommandError(f"{name} is not a{'n OpenAI' if words[0].lower() == 'openai' else ' local'} model.")
+        else:
+            name = words[0]
+        return switch_model(name)
+    active = chain.active()
+    lines = [f"🧠 Answering now: {active.label if active else 'no AI available'}"
+             + (f"   (only {chain.forced})" if chain.forced else "   (automatic: OpenAI first, then the local model)")]
+    if openai_provider:
+        best = model_catalog.recommend_openai(ids)
+        if best:
+            lines.append(f"   Recommended OpenAI model: {model_catalog.label('openai', best, recommended=best)}")
+    best_local = model_catalog.recommend_ollama(installed, hardware)
+    lines.append("   Recommended local model:  " + model_catalog.label(
+        "ollama", best_local, installed=ollama_manager.is_installed(best_local, names=installed), hardware=hardware,
+        recommended=best_local))
+    warning = ollama_manager.cpu_warning(hardware)
+    if warning:
+        lines.append(f"   ⚠ {warning}  (/model restart)")
+    lines.append("   /model list openai · /model list ollama · /model NAME · /model auto · /model restart")
+    return "\n".join(lines)
+
+
+WORD_COMMANDS.update({"/provider": cmd_provider, "/usage": cmd_usage, "/tokens": cmd_tokens, "/model": cmd_model})
 
 
 def start_terminal_recording(chain):
@@ -4380,6 +4575,11 @@ def main(argv=None):
     except ToolboxError as error:
         print(f"Configuration error: {error}")
         return 1
+    if options.model:                    # --model: switch now (a missing local model is downloaded after asking)
+        try:
+            print(switch_model(options.model))
+        except (ToolboxError, CommandError) as error:
+            print(f"Model not changed: {error}")
     client = chain                       # behaves like an OpenAI client: chain.chat.completions.create(...)
     active = chain.active()
     model = active.model if active else "(no model)"

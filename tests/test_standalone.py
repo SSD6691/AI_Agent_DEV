@@ -199,7 +199,8 @@ check("one-shot", (code_, "AI is the science" in printed, len(client.requests)),
 check("one-shot role", "You are a teacher" in client.requests[0][0]["content"], True)
 opts = a5.parse_arguments(["--ask", "What is AI?", "--role", "a pirate", "--no-memory", "--no-welcome"])
 check("arguments", (opts.ask, opts.role, opts.no_memory, opts.no_welcome), ("What is AI?", "a pirate", True, True))
-check("arguments default", vars(a5.parse_arguments([])), {"ask": None, "role": None, "no_memory": False, "no_welcome": False})
+check("arguments default", vars(a5.parse_arguments([])), {"ask": None, "role": None, "no_memory": False, "no_welcome": False,
+                                                             "model": None})
 
 
 def session(inputs, script, memory=True):

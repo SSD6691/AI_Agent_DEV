@@ -218,7 +218,8 @@ check("quota wording", "quota" in ap.classify_error(ERRORS["quota"])[1], True)
 check("rate wording", "rate limit" in ap.classify_error(ERRORS["rate"])[1], True)
 
 # ---------------- model choice ----------------
-check("choose cheapest available", ap.choose_openai_model(["gpt-4o", "gpt-4o-mini", "gpt-4.1-mini"]), "gpt-4.1-mini")
+# cheapest capable first (model_catalog.OPENAI_ORDER); gpt-6-luna leads when the account has it
+check("choose cheapest available", ap.choose_openai_model(["gpt-4o", "gpt-4o-mini", "gpt-4.1-mini"]), "gpt-4o-mini")
 check("choose fallback", ap.choose_openai_model(["gpt-4o", "gpt-4o-mini"]), "gpt-4o-mini")
 check("choose preferred", ap.choose_openai_model(["gpt-4o", "gpt-4o-mini"], "gpt-4o"), "gpt-4o")
 check("preferred missing", ap.choose_openai_model(["gpt-4o-mini"], "gpt-9"), None)
@@ -241,7 +242,7 @@ raises("no providers", lambda: ap.ProviderChain([]), contains="No AI provider")
 # ---------------- check_provider ----------------
 p = provider("openai", [], model="")
 status = ap.check_provider(p)
-check("check chooses model", (status["available"], p.model, status["models_seen"]), (True, "gpt-4.1-mini", 3))
+check("check chooses model", (status["available"], p.model, status["models_seen"]), (True, "gpt-4o-mini", 3))
 p = provider("openai", [ERRORS["auth"]], model="")
 status = ap.check_provider(p)
 check("check invalid key", (status["available"], "invalid" in status["reason"], FAKE_KEY in status["reason"]),

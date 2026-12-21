@@ -20,7 +20,7 @@ Which database:
 Tables (see TABLES below for every column):
     users, auth_codes, login_events, token_quotas, token_usage, renewal_requests,
     conversations, messages, tool_calls, uploaded_files, generated_items,
-    learned_tools, audit_log, schema_version
+    learned_tools, audit_log, app_settings (admin choices such as the default AI model), schema_version
 
 Rules:
     - Every write runs in a transaction. Token usage and the quota deduction are ONE
@@ -51,6 +51,7 @@ What this file provides (all functions take an optional `engine`; default = get_
 All functions raise ToolboxError with a clear message on invalid input or database errors.
 """
 
+import json
 import os
 import re
 import threading
@@ -68,7 +69,7 @@ except ImportError:                       # pragma: no cover - a project require
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SQLITE_PATH = PROJECT_ROOT / "data" / "assistant5.db"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2                        # 2: preferred AI model per account + app_settings
 DEFAULT_QUOTA = 100_000                   # tokens for a new account (DEFAULT_TOKEN_QUOTA overrides)
 MAX_TEXT = 200_000                        # longest text stored in one column (messages, extracted text)
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+\-']+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
@@ -103,6 +104,13 @@ if SQLALCHEMY_AVAILABLE:
     metadata = sa.MetaData()
     TS = sa.DateTime(timezone=True)
 
+    app_settings = sa.Table(
+        "app_settings", metadata,
+        sa.Column("key", sa.String(60), primary_key=True),
+        sa.Column("value", sa.JSON),
+        sa.Column("updated_by", sa.Integer),
+        sa.Column("updated_at", TS, nullable=False))
+
     schema_version = sa.Table(
         "schema_version", metadata,
         sa.Column("version", sa.Integer, primary_key=True),
@@ -121,6 +129,8 @@ if SQLALCHEMY_AVAILABLE:
         sa.Column("theme_mode", sa.String(16), default="role"),                    # role | standard
         sa.Column("font_size", sa.String(8), default="medium"),
         sa.Column("avatar_settings", sa.JSON),
+        sa.Column("preferred_provider", sa.String(16)),                         # auto | openai | ollama
+        sa.Column("preferred_model", sa.String(80)),
         sa.Column("created_at", TS, nullable=False),
         sa.Column("last_login_at", TS))
 
@@ -402,14 +412,46 @@ def init_db(engine):
     """
     try:
         metadata.create_all(engine)
+        _upgrade(engine)
         with engine.begin() as connection:
             row = connection.execute(sa.select(schema_version.c.version)
                                      .order_by(schema_version.c.version.desc())).first()
-            if row is None:
+            if row is None or row[0] < SCHEMA_VERSION:
                 connection.execute(schema_version.insert().values(version=SCHEMA_VERSION, applied_at=_now()))
         return SCHEMA_VERSION
     except SQLAlchemyError as error:
         raise ToolboxError(f"The database tables could not be created: {_safe_error(error)}") from None
+
+
+# Columns added after the first version (table, column, SQL type) - older databases get them automatically
+_ADDED_COLUMNS = [("users", "preferred_provider", "VARCHAR(16)"), ("users", "preferred_model", "VARCHAR(80)")]
+
+
+def _upgrade(engine):
+    """
+    Bring an older database up to date: add columns that newer versions of this file define.
+
+    Tables are created by create_all(); only columns added to EXISTING tables need this.
+    Existing data is never changed.
+
+    Inputs:
+        engine (sqlalchemy.engine.Engine): The engine.
+
+    Returns:
+        list[str]: The columns that were added, e.g. ["users.preferred_model"].
+
+    Raises:
+        SQLAlchemyError: If a column cannot be added (handled by init_db).
+    """
+    added = []
+    inspector = sa.inspect(engine)
+    for table, column, sql_type in _ADDED_COLUMNS:
+        existing = {c["name"] for c in inspector.get_columns(table)}
+        if column not in existing:
+            with engine.begin() as connection:
+                connection.execute(sa.text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}"))
+            added.append(f"{table}.{column}")
+    return added
 
 
 def _run(engine, work):
@@ -625,7 +667,7 @@ def get_user_by_email(email, engine=None):
 
 
 _USER_FIELDS = {"password_hash", "is_verified", "role", "status", "display_name", "preferred_role", "theme_mode",
-                "font_size", "avatar_settings", "last_login_at"}
+                "font_size", "avatar_settings", "last_login_at", "preferred_provider", "preferred_model"}
 
 
 def update_user(user_id, **fields):
@@ -1133,6 +1175,13 @@ def estimate_cost(model, input_tokens, output_tokens, provider="openai"):
     """
     if provider in ("ollama", "local"):
         return 0.0
+    try:                                       # official prices of all catalogue models (toolbox/model_catalog.py)
+        from toolbox import model_catalog
+        known = model_catalog.estimate_cost(model, input_tokens, output_tokens, provider)
+        if known is not None:
+            return known
+    except Exception:
+        pass
     prices = MODEL_PRICES.get(model) or next((p for name, p in MODEL_PRICES.items() if str(model).startswith(name)),
                                              None)
     if not prices:
@@ -1866,6 +1915,82 @@ def list_learned_tools(engine=None):
         list[dict]: Rows, by name.
     """
     return _run(engine, lambda c: _rows(c.execute(sa.select(learned_tools).order_by(learned_tools.c.name))))
+
+
+# ---------------------------------------------------------------------------
+# App settings (admin choices kept in the database, e.g. the default AI model)
+# ---------------------------------------------------------------------------
+def get_setting(key, default=None, engine=None):
+    """
+    Read one app setting.
+
+    Inputs:
+        key (str):              The setting name, e.g. "default_openai_model".
+        default (any):          Value when it is not set.
+        engine (Engine | None): Database engine.
+
+    Returns:
+        any: The stored value (JSON data) or the default.
+    """
+    row = _run(engine, lambda c: c.execute(sa.select(app_settings.c.value).where(app_settings.c.key == key)).first())
+    return default if row is None or row[0] is None else row[0]
+
+
+def all_settings(engine=None):
+    """
+    All app settings.
+
+    Inputs:
+        engine (Engine | None): Database engine.
+
+    Returns:
+        dict: key -> value.
+    """
+    return _run(engine, lambda c: {row[0]: row[1] for row in c.execute(sa.select(app_settings.c.key,
+                                                                                   app_settings.c.value))})
+
+
+def set_setting(key, value, admin_id=None, engine=None):
+    """
+    Store one app setting (an admin action, written to the audit log). None removes it.
+
+    Inputs:
+        key (str):               The setting name (letters, digits and _ only, max 60).
+        value (any):             JSON-friendly value, or None to remove the setting.
+        admin_id (int | None):   Who changed it.
+        engine (Engine | None):  Database engine.
+
+    Returns:
+        any: The stored value (None when removed).
+
+    Raises:
+        ToolboxError: If the key is invalid or the value cannot be stored as JSON.
+    """
+    if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_]{1,60}", key):
+        raise ToolboxError("Setting names use lower-case letters, digits and _ only.")
+    try:
+        json.dumps(value)
+    except (TypeError, ValueError):
+        raise ToolboxError(f"The setting '{key}' must be simple data (text, numbers, lists).") from None
+
+    def work(connection):
+        """
+        Replace the setting and write the audit entry.
+
+        Inputs:
+            connection: The open transaction.
+
+        Returns:
+            any: The stored value.
+        """
+        connection.execute(app_settings.delete().where(app_settings.c.key == key))
+        if value is not None:
+            connection.execute(app_settings.insert().values(key=key, value=value, updated_by=admin_id, updated_at=_now()))
+        connection.execute(audit_log.insert().values(actor_id=admin_id, action="change_setting", target=key,
+                                                     details={"value": value}, at=_now()))
+        return value
+
+    return _run(engine, work)
 
 
 def audit(actor_id, action, target=None, details=None, engine=None):

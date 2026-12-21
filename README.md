@@ -23,7 +23,8 @@ uploaded files and the **input / output / total tokens** of every AI call – an
 
 | | |
 |---|---|
-| 🧠 **AI** | OpenAI (`gpt-4.1-mini`, chosen automatically) first, with a local **Ollama** model as an automatic fallback |
+| 🧠 **AI** | OpenAI first (`gpt-6-luna` by default – the cheapest model, 8/8 in the benchmark), with a local **Ollama** model as an automatic fallback |
+| 🎛️ **Model choice** | Pick any of 20 OpenAI and 20 Ollama models (web sidebar or `/model`); official prices, GPU fit, recommendations; local models are **downloaded automatically** ([MODELS.md](MODELS.md)) |
 | 🧮 **Tools** | 24 AI tools in 6 groups + 25 quick commands; the AI is told to *always* use a tool for facts |
 | 📁 **Files** | 14 kinds of document + 96 image formats, BM25 search with citations ("payslip.pdf, page 1") |
 | 🖼️ **Images** | Facts/EXIF/GPS, text via OCR (Tesseract), descriptions via a local vision model |
@@ -37,7 +38,7 @@ uploaded files and the **input / output / total tokens** of every AI call – an
 | 🎨 **Role looks** | 25 page looks (colours, background, fonts) that follow the role, text-size control, all checked for WCAG contrast |
 | 🔗 **Sharing** | Public link (`share_app.py`), Streamlit Cloud + Neon, Google Colab, Databricks notebook and Databricks Apps ([SHARING.md](SHARING.md)) |
 | 🔒 **Privacy & safety** | ID numbers masked before cloud AI, file text treated as data, two-layer code sandbox, hashed passwords and codes, generated secrets never stored |
-| ✅ **Tested** | 20 automated test suites (no network needed) on Python 3.15 |
+| ✅ **Tested** | 25 automated test suites (no network needed) on Python 3.15, plus live tests and a model benchmark |
 
 ---
 
@@ -65,6 +66,9 @@ uploaded files and the **input / output / total tokens** of every AI call – an
    - [3.17 Parallel processing: where and why](#317-parallel-processing-where-and-why)
    - [3.18 Readable maths](#318-readable-maths)
    - [3.19 Page looks that follow the role](#319-page-looks-that-follow-the-role)
+   - [3.20 Choosing and calling AI models](#320-choosing-and-calling-ai-models)
+   - [3.21 Local models: automatic downloads](#321-local-models-automatic-downloads)
+   - [3.22 Fast local models](#322-fast-local-models)
 4. [Configuration](#4-configuration)
 5. [Security and privacy model](#5-security-and-privacy-model)
 6. [Testing](#6-testing)
@@ -90,7 +94,7 @@ Optional extras:
 | Extra | What it adds | How |
 |---|---|---|
 | **Ollama** + `qwen3:4b` | Local AI used when OpenAI is unavailable (or the only AI, without a key) | Install from ollama.com, then `ollama pull qwen3:4b` |
-| Vision model | Describes pictures (Level 3 image understanding) | `ollama pull qwen2.5vl:3b` (or `moondream` on small GPUs) |
+| Vision model | Describes pictures (Level 3 image understanding) | Admin page → Models (downloads it for you), or `/model qwen3.5:4b`; see [MODELS.md](MODELS.md) |
 | **Tesseract** | Reads text in images and scanned PDFs (OCR) | Windows: UB Mannheim installer · Linux: `apt install tesseract-ocr` |
 
 ### 1.2 Settings: `.env`
@@ -184,7 +188,7 @@ In the web app, **"Ask about: All files / one file"** narrows the search to a si
 | `/passcode` | `/passcode 16 4` | | `/privacy on\|off\|auto` | ID-number masking |
 | `/pattern` | `/pattern AAAA-9999-!!` | | `/provider openai\|ollama\|auto` | choose the AI |
 | `/qr` | `/qr MyPass` | | `/usage` | tokens used this session |
-| `/tokens` | your allowance + all-time usage from the database | | | |
+| `/tokens` | your allowance + all-time usage from the database | | `/model …` | show / change the AI model (§2.6) |
 | `/wifi` | `/wifi "Home Net" s3cret` | | `/learn [what]` 🤖 | teach a new tool (admin on the web) |
 | `/strength` | `/strength hello123` | | `/learned …` | list / test / approve / delete learned tools |
 | `/dice` | `/dice 3 20` | | | |
@@ -215,7 +219,38 @@ In the web app the **page look** follows the role as well (see [§3.19](#319-pag
 | **Sign in** | everyone not signed in | sign in with password or an e-mailed code, create an account, reset a forgotten password, Google |
 | **Chat** | signed-in users | the assistant: questions, tools, files, roles, quick commands; token meter in the sidebar |
 | **My account** | signed-in users | allowance, tokens per day (input/output), per model, **request more tokens**, profile and look, password, earlier conversations |
-| **Admin** | admins | usage dashboard, **approve / reject token requests**, manage accounts (allowance, suspend, admin), audit log, e-mail status and outbox |
+| **Admin** | admins | usage dashboard, **approve / reject token requests**, manage accounts (allowance, suspend, admin), **Models** (defaults, allowed models, picture model, downloads), audit log, e-mail status and outbox |
+
+### 2.6 Choosing the AI model
+
+**Which model?** In the benchmark ([MODELS.md](MODELS.md)) every candidate answered all 8 test tasks
+correctly, so the cheapest wins: **`gpt-6-luna`** (about $0.0002 per answer) is the default. On this
+computer (GTX 1650, 4 GB) the local model is **`qwen3:4b-instruct`** – about 1 second per simple answer,
+because it has no hidden "thinking" (the thinking edition `qwen3:4b` needed 25–280 s); `qwen3.5:4b` also
+understands pictures and is used with its thinking switched off. See [§3.22](#322-fast-local-models).
+
+**Web app – sidebar "🧠 AI model":**
+- *Use:* **Automatic** (OpenAI first, the local model when OpenAI is not available), **OpenAI** or **Ollama**.
+- *Model:* each entry shows its verdict and price or size, e.g. `gpt-6-luna · ⭐ Recommended · ≈ $0.0004 per answer`
+  or `qwen3.5:4b · 3.3 GB · ⬇ download · partly on the CPU – slower`. The choice is saved on your account.
+- Users see the models an admin allows (expensive ones are admin-only by default) and only local models that
+  are already downloaded. **Admins** can pick a local model that is not on the computer: a card shows its size
+  and GPU fit, **Download** starts it, a live progress bar follows, and the model is switched on when ready.
+- **Admin → Models**: default OpenAI / local / picture model, which models users may pick, this computer's GPU,
+  memory and disk, installed models (delete), and downloads.
+
+**Terminal:**
+
+| Command | What it does |
+|---|---|
+| `/model` | the model answering now + the recommended OpenAI and local models |
+| `/model list openai` | all 20 OpenAI models with official prices; the current one marked ▶ |
+| `/model list ollama` | all local models with size, installed or not, and fit on **this** computer |
+| `/model gpt-6-luna` · `/model qwen3:4b` | switch (OpenAI or local is worked out from the name) |
+| `/model qwen3.5:4b` (not downloaded) | shows the plan, asks *"Download qwen3.5:4b (3.3 GB)? (y/n)"*, shows a progress bar, then switches |
+| `/model auto` | automatic switching again |
+| `/model restart` | restart Ollama (when a local model is stuck on the CPU and answers slowly) |
+| `python assistant_5.py --model gpt-4o-mini` | start with a model |
 
 ---
 
@@ -257,8 +292,8 @@ flowchart TB
     end
 
     subgraph AI["AI models"]
-        OPENAI["OpenAI<br/>gpt-4.1-mini"]
-        OLLAMA["Ollama (local)<br/>qwen3:4b · qwen2.5vl:3b"]
+        OPENAI["OpenAI<br/>gpt-6-luna (or any of 20)"]
+        OLLAMA["Ollama (local)<br/>qwen3:4b · qwen3.5:4b · glm-ocr"]
     end
 
     CLI --> STATE
@@ -295,6 +330,7 @@ AI_Agent_DEV/
 ├── app.py                    the Streamlit web app: navigation, sessions, the Chat page
 ├── app_pages/                the other pages: sign_in.py · account.py · admin.py
 ├── webui/session.py          the signed-in user: preferences, page look, account box, sign-out
+├── webui/models.py           the 🧠 AI model picker, download progress, Admin → Models tab
 ├── share_app.py              public link (Cloudflare quick tunnel) + clean project zip
 ├── notebooks/                run_on_colab.ipynb · run_on_databricks.py
 ├── app.yaml                  Databricks Apps configuration
@@ -320,8 +356,12 @@ AI_Agent_DEV/
 │   ├── parallel.py           order-keeping thread / process maps
 │   ├── formatting.py         readable maths: LaTeX for the web, Unicode text for the terminal
 │   ├── role_themes.py        25 page looks with WCAG contrast checks
+│   ├── model_catalog.py      20 OpenAI + 20 Ollama models: prices, how to call them, GPU fit, recommendations
+│   ├── model_policy.py       who may use which model, starting model, admin model settings
+│   ├── ollama_manager.py     the local Ollama server: start it, list, plan and download models (progress, resume)
 │   └── errors.py             ToolboxError
-├── tests/                    20 offline test suites + run_all.py; live/ tests use the real AI
+├── tests/                    25 offline test suites + run_all.py; live/ tests use the real AI + the model benchmark
+├── MODELS.md                 the AI models: recommendations, official prices, benchmark results, local models
 ├── Input_Files/              your files for the terminal assistant (guide inside)
 ├── Output_Files/             saved QR codes, avatar gallery
 ├── data/                     assistant5.db, outbox/ (unsent e-mails), auth_secret.key - never committed
@@ -479,7 +519,7 @@ stateDiagram-v2
     Error --> [*]: clear message, chat continues
 ```
 
-- **The model is chosen automatically:** the first available of `gpt-4.1-mini` → `gpt-4o-mini` → `gpt-5-mini` → `gpt-4.1-nano` → `gpt-5-nano`, unless `OPENAI_MODEL` is set.
+- **The model is chosen automatically:** the first available of `gpt-6-luna` → `gpt-4o-mini` → `gpt-5.4-nano` → … (cheapest capable first, `model_catalog.OPENAI_ORDER`), unless `OPENAI_MODEL` / an admin default / the user's choice says otherwise (§3.20).
 - **Sizes follow the provider that will answer:**
 
   | | OpenAI | Ollama |
@@ -881,6 +921,105 @@ a readable Google font; playful fonts are only used for headings. *Page look →
 normal look; *Text size* scales the whole page. Both are saved on the account. Focus outlines are
 never removed. The styles target Streamlit's element names, which a future Streamlit version could rename.
 
+### 3.20 Choosing and calling AI models
+
+`toolbox/model_catalog.py` knows the 20 OpenAI and 20 Ollama models of the app's list: official prices
+(checked on OpenAI's pricing page), how each model must be called, capabilities, download sizes and how
+well each local model fits this computer's GPU. `toolbox/model_policy.py` decides who may use which model.
+
+```mermaid
+flowchart TD
+    PICK["Choice: web sidebar · /model · --model · admin default · saved on the account"] --> POLICY{"model_policy.may_use<br/>admin? premium? allowed list?<br/>local model downloaded?"}
+    POLICY -- no --> REFUSE["clear reason; picker returns to the last good choice"]
+    POLICY -- yes --> CHAIN["chain.set_model + chain.force<br/>(each visitor has their own chain)"]
+    CHAIN --> MODE{"model_catalog.api_mode"}
+    MODE -- chat --> CC["Chat Completions as it is<br/>gpt-4o-mini · gpt-5.4-nano/mini · gpt-5.x"]
+    MODE -- chat_no_reason --> NR["Chat Completions + reasoning_effort='none'<br/>Luna · Terra · gpt-5.6-sol"]
+    MODE -- responses --> RA["Responses API translator<br/>Sol · Astra · Codex · Pro"]
+    CC & NR & RA --> ANSWER["same answer shape for the engine<br/>(tool calls, text, input/output tokens)"]
+    CC & NR -. "OpenAI refuses a setting" .-> REPAIR["repair_request: fix, retry once, remember for the model"]
+    REPAIR -.-> MODE
+```
+
+- **Why the three ways?** Measured with real requests: GPT-6 Luna/Terra and gpt-5.6 models refuse tools in
+  Chat Completions unless `reasoning_effort="none"` is sent; gpt-6.2-sol, the Astra models, Codex and Pro only
+  support tools in the newer Responses API. The translator converts messages, tool calls and results, pictures,
+  JSON mode and token limits, and asks OpenAI not to store anything (`store=False`).
+- **Self-repair** covers models that are not in the catalogue yet: OpenAI's own error messages
+  ("set reasoning_effort to 'none'", "use /v1/responses", "use max_completion_tokens", "temperature is not
+  supported") are recognised, the request is fixed and retried once, and the fix is remembered.
+- **Costs** in the database and dashboards use the catalogue's prices (`MODEL_PRICES_JSON` can override them).
+- **Who may use what:** admins – every model; users – models an admin allows (expensive ones only when an admin
+  switches "Let users pick expensive models" on) and local models that are already downloaded and can use tools.
+
+### 3.21 Local models: automatic downloads
+
+`toolbox/ollama_manager.py` talks to Ollama's own API (`/api/tags`, `/api/pull`, `/api/delete`):
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Admin (web) / you (terminal)
+    participant P as Picker or /model
+    participant M as ollama_manager
+    participant O as Ollama server
+    participant R as Ollama registry
+
+    A->>P: choose qwen3.5:4b
+    P->>M: plan_download
+    M->>R: exact size (only for models not in the catalogue)
+    M-->>P: 3.3 GB · 55 GB free · "partly on the CPU – slower"
+    P-->>A: card with Download (web) / "Download? (y/n)" (terminal)
+    A->>P: yes
+    P->>M: start_download (web, background) / download (terminal)
+    M->>O: POST /api/pull (streamed)
+    O-->>M: progress per file
+    M-->>P: percent · GB · MB/s · time left (never goes backwards)
+    O-->>M: success
+    M-->>P: done → switched to qwen3.5:4b
+```
+
+- **One download at a time** on the whole server; **Stop** keeps what was downloaded, and the next start
+  **resumes** (tested live with a real 2.7 GB model).
+- Before downloading: free disk space (1 GB must stay free), GPU fit, and warnings for models that cannot use
+  tools or are not chat models. Models too big for the computer's memory are refused.
+- Ollama is started automatically when it is installed but not running; otherwise the app explains how to install it.
+- The app talks to Ollama at `127.0.0.1` rather than `localhost`: on Windows `localhost` tries IPv6 first, which
+  Ollama does not listen on, and every connection lost about 2 seconds.
+
+### 3.22 Fast local models
+
+Measured on this computer (GTX 1650, 4 GB) with "What is 17% of 2340?":
+
+| Situation | Time | Why |
+|---|---|---|
+| `qwen3:4b` after an Ollama self-update, running **on the CPU** | 176–280 s per answer (a file question timed out) | the old server kept running after the update and lost the GPU |
+| `qwen3:4b` on the GPU, thinking | 23–27 s | the *thinking edition* writes 400–1,300 hidden words first; it cannot be switched off |
+| `qwen3.5:4b`, thinking | 151 s | the same, and half the model sits on the CPU |
+| `qwen3.5:4b`, thinking **off** (`reasoning_effort="none"`) | **2.4 s** | 18 words instead of 1,267 |
+| **`qwen3:4b-instruct`** (no thinking) | **1.1 s** | the non-thinking edition of the same model – the new default |
+
+```mermaid
+flowchart LR
+    Q["Question for a local model"] --> T{"model_catalog.local_request_options"}
+    T -- "qwen3.5 (can switch thinking off)" --> OFF["reasoning_effort = none"]
+    T -- "instruct models" --> NONE["nothing to switch off"]
+    OFF & NONE --> O["Ollama: flash attention · 8-bit KV cache · 8,192 context · kept loaded 30 min"]
+    O --> G{"ollama_manager.placement<br/>model on the GPU?"}
+    G -- "yes" --> FAST["≈ 1–3 s"]
+    G -- "no, although a GPU exists" --> W["⚠ warning + Restart Ollama"]
+```
+
+- **Default local model `qwen3:4b-instruct`** (catalogue and `.env MODEL`); the thinking edition is labelled
+  "Slow (thinking)" in the pickers.
+- **Thinking off** for models that allow it (`qwen3.5`), also for picture descriptions; `LOCAL_THINKING=on` keeps it.
+- **One Ollama server:** the app starts Ollama by opening the desktop app (or `ollama serve` with a log in
+  `data/ollama_server.log`), so updates apply cleanly.
+- **GPU check:** Admin → Models and `/model` show how much of each loaded model is in GPU memory and warn when a
+  model runs on the CPU although there is a GPU; **Restart Ollama** / `/model restart` fixes it.
+- **Preloading:** choosing a local model loads it in the background, and Ollama keeps it for 30 minutes, so the
+  first question does not wait 10–60 s for loading.
+
 ---
 
 ## 4. Configuration
@@ -897,7 +1036,7 @@ which overrides `.env`. Copy `.streamlit/secrets.toml.example` to start.
 | `MAX_SESSION_TOKENS` | `300000` | Terminal: OpenAI tokens per session before switching to Ollama |
 | `BASE_URL`, `API_KEY`, `MODEL` | – | Local Ollama server and model |
 | `AI_TIMEOUT` | `600` | Seconds to wait for one local answer (OpenAI: 120) |
-| `VISION_MODEL` | `qwen2.5vl:3b` | Local vision model for pictures |
+| `VISION_MODEL` | `qwen2.5vl:3b` | Local vision model for pictures (an admin's "picture model" setting overrides it) |
 | `TESSERACT_CMD` | *(auto)* | Path to `tesseract.exe` if not found automatically |
 | `REDACT_IDENTIFIERS` | `auto` | Mask ID numbers: `auto` (on with cloud AI), `on`, `off` |
 | `CONTEXT_CHARS` | *(per provider)* | Size of file passages added to a question |
@@ -919,6 +1058,15 @@ which overrides `.env`. Copy `.streamlit/secrets.toml.example` to start.
 | `TOOL_PARALLEL` | `on` | `off` = run the tools of one AI round one by one |
 | `OLLAMA_PARALLEL` | `1` | Requests a local AI server handles at once |
 | `WEB_PARALLEL_REQUESTS` | `4` | Web requests answered at the same time |
+| `DEFAULT_OPENAI_MODEL` | *(recommended: gpt-6-luna)* | OpenAI model new sessions use (Admin → Models overrides it) |
+| `DEFAULT_OLLAMA_MODEL` | `MODEL` | Local model new sessions use |
+| `PICTURE_MODEL` | `VISION_MODEL` | Local model that describes pictures (e.g. `qwen3.5:4b` or `glm-ocr`) |
+| `ALLOW_PREMIUM_MODELS` | `false` | Let users (not only admins) pick expensive models |
+| `MODEL_PRICES_JSON` | – | Override prices, e.g. `{"gpt-6-luna": [0.10, 0.50]}` ($ per 1M input/output tokens) |
+| `OLLAMA_URL` | `BASE_URL` without `/v1` | Ollama's own API (model lists and downloads) |
+| `OLLAMA_EXE` | *(auto)* | Path to `ollama.exe` when it is not found automatically |
+| `LOCAL_THINKING` | `off` | `on` = let local models "think" before answering (much slower; see §3.22) |
+| `OLLAMA_FLASH_ATTENTION` · `OLLAMA_KV_CACHE_TYPE` · `OLLAMA_CONTEXT_LENGTH` · `OLLAMA_KEEP_ALIVE` | `1` · `q8_0` · `8192` · `30m` | **Ollama's own settings** (Windows user environment variables, read when the Ollama app starts): less GPU memory per conversation, room for the tool rounds, and the model stays loaded |
 | `[auth]` section | – | Secrets for "Sign in with Google" (see `.streamlit/secrets.toml.example`) |
 
 Web app constants (top of `app.py`) cover upload limits, session lifetime and the rate limit.
@@ -955,7 +1103,7 @@ platform.openai.com, delete the old one, and update `.env`.
 
 ```bash
 pip install -r requirements-dev.txt
-python tests/run_all.py                 # all 20 suites, about 3 minutes, no network or AI needed
+python tests/run_all.py                 # all 25 suites, about 4 minutes, no network or AI needed
 python tests/run_all.py app avatar      # only suites whose names contain these words
 ```
 
@@ -980,7 +1128,16 @@ python tests/run_all.py app avatar      # only suites whose names contain these 
 | `test_formatting` | LaTeX → web and terminal forms, the reported example, prices, code untouched, prompt rule, terminal output |
 | `test_role_themes` | WCAG maths, all 25 looks, CSS, the look following the role in the app, text size, standard mode |
 | `test_web_accounts` | the pages as a user: sign-up + code, OTP, reset, sign-out, My account (request, preferences, password), Admin (approve, suspend) |
-| `test_share_app` | public-link helpers with stand-in programs, the clean zip, the Colab/Databricks notebooks, `app.yaml`, `SHARING.md` |
+| `test_share_app` | public-link helpers with stand-in programs, the clean zip, the Colab/Databricks notebooks, `app.yaml`, `SHARING.md`, busy ports |
+| `test_model_catalog` | all 40 models, official prices, overrides, how each is called, GPU fit (4 GB / 24 GB / no GPU), recommendations, labels |
+| `test_model_calls` | reasoning_effort, the Responses translator both ways, self-repair with OpenAI's real error texts, set_model |
+| `test_ollama_manager` | a fake Ollama server: status, plan, download progress, errors, one at a time, cancel, ensure, delete |
+| `test_model_picker` | model rules, the database upgrade from schema 1, the sidebar picker and Admin → Models (users, admins, downloads) |
+| `test_terminal_model` | `/model`, `/model list`, switching, download y/n with progress bar, `--model`, web refusal |
+
+Live tests (`tests/live/`, they use your real key / Ollama): `live_web_app.py` (the whole web app),
+`live_model_switch.py` (every way of calling OpenAI models), `live_ollama_download.py` (a real download with
+cancel and resume) and `live_model_benchmark.py` (the benchmark behind [MODELS.md](MODELS.md)).
 
 Tests never use real documents: `tests/sample_files.py` builds a fictional payslip in a temporary folder.
 Every suite gets its own throwaway database (`run_all.py` sets `DATABASE_URL`), so tests never touch
@@ -1076,6 +1233,10 @@ client from the Google Cloud console with `https://<your-app>/oauth2callback` as
 | No Admin page | Put your e-mail in `ADMIN_EMAILS` and sign in again, or ask another admin |
 | "The app's database cannot be opened" | Check `DATABASE_URL` (Postgres address, password, `?sslmode=require`) or that `data/` is writable |
 | `share_app.py`: "cloudflared is not installed" | `python share_app.py --download`, or `winget install --id Cloudflare.cloudflared` |
+| A model in the picker is greyed out / missing | Users see only allowed models and downloaded local models; an admin can allow models or download them (Admin → Models) |
+| "Function tools with reasoning_effort are not supported" | Fixed automatically (reasoning_effort="none" / Responses API); update the app if you still see it |
+| A local model is very slow | 1) Admin → Models / `/model`: a ⚠ "running on the CPU" warning → **Restart Ollama** (`/model restart`); 2) use `qwen3:4b-instruct` (no hidden thinking), not `qwen3:4b`; 3) the model may be bigger than the GPU (label "partly on the CPU") |
+| "Ollama is not installed on this computer" | Install it from ollama.com/download; the app starts it and downloads models itself |
 
 ---
 
@@ -1100,6 +1261,7 @@ client from the Google Cloud console with `https://<your-app>/oauth2callback` as
 - "Remember me" for password sign-in (a signed, expiring session token).
 - Optional semantic search (embeddings) alongside BM25.
 - Monthly automatic allowance resets per account.
+- Semantic file search with a local embedding model (`nomic-embed-text` is already in the catalogue).
 - Streaming answers word by word in the web app.
 - More learned-tool safety tooling (expiry, per-tool usage limits).
 
@@ -1117,6 +1279,7 @@ client from the Google Cloud console with `https://<your-app>/oauth2callback` as
 | 6 | **`assistant_5.py`** | Stand-alone; files and images, search, privacy, PINs/QR, provider chain, learning |
 | 7 | **`app.py`** | The web app with per-visitor isolation and the avatar |
 | 8 | **accounts & sharing** | Database with token accounting, e-mail accounts (password, OTP, Google), allowances and renewals, parallel processing, readable maths, role-based page looks, multipage app, public link, Colab and Databricks |
+| 9 | **model choice** | 40-model catalogue with official prices, every OpenAI model callable (reasoning setting, Responses API, self-repair), web picker and `/model`, automatic Ollama downloads, admin model settings, benchmark |
 
 Every earlier feature lives on in `assistant_5.py`: `--ask` (hello_ai), `memory off` (assistant),
 memory (assistant_2), roles (assistant_3) and all tools and commands (assistant_4).

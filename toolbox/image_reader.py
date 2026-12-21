@@ -1132,6 +1132,8 @@ def _vision_settings(model=None, base_url=None, api_key=None):
         if not isinstance(value, str) or not value.strip():
             raise ToolboxError(f"'{label}' must be a non-empty string.")
         values.append(value.strip())
+    # "localhost" makes Windows try IPv6 first, which Ollama does not listen on (about 2 s lost per connection)
+    values[1] = values[1].replace("://localhost:", "://127.0.0.1:")
     return tuple(values)
 
 
@@ -1269,7 +1271,9 @@ def _call_vision_model(data_url, prompt, model, base_url, api_key, timeout):
         raise ToolboxError("The vision level needs the openai library: pip install openai") from None
     try:
         client = openai.OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0)
+        from toolbox import model_catalog                 # thinking off where the model allows it (much faster)
         response = client.chat.completions.create(
+            **model_catalog.local_request_options(model),
             model=model, temperature=0.2, max_tokens=900,
             messages=[{"role": "user", "content": [{"type": "text", "text": prompt},
                                                    {"type": "image_url", "image_url": {"url": data_url}}]}])

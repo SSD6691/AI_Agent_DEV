@@ -7,3 +7,5 @@ Archive/
 .streamlit/secrets.toml
 Output_Files/avatar_gallery.html
 data/
+Output_Files/model_benchmark.json
+Output_Files/model_benchmark.tmp

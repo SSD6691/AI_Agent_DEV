@@ -14,6 +14,8 @@ Pages (st.navigation, top bar):
                                                one-time code, create account (e-mail confirmed with a
                                                code), forgot password, optional "Sign in with Google".
     - Chat           (this file, chat_page)   - the assistant itself (described below).
+    - Chat sidebar "🧠 AI model" (webui/models.py): Automatic / OpenAI / Ollama and the model, with
+                                               prices, sizes and GPU fit; admins download local models.
     - My account     (app_pages/account.py)   - token allowance and usage, renewal requests,
                                                profile and look preferences, password, history.
     - Admin          (app_pages/admin.py)     - admins only: usage dashboard, renewal approvals,
@@ -71,7 +73,7 @@ import streamlit as st
 import assistant_5 as a5
 from toolbox import (ToolboxError, activity, ai_provider, auth, avatar, database, document_reader, document_search,
                      formatting, quotas, tool_learning)
-from webui import session
+from webui import models as model_ui, session
 
 # ---------------------------------------------------------------------------
 # Settings
@@ -762,6 +764,8 @@ def command_allowed(text):
     if word == "/learned" and (words[1].lower() if len(words) > 1 else "") not in ADMIN_SAFE_LEARNED \
             and not st.session_state.admin:
         return False, "Managing learned tools needs an admin account."
+    if word == "/model":
+        return False, "Choose the AI model in the sidebar (🧠 AI model)."
     if word == "/learn" and not st.session_state.admin:
         return False, "Teaching the assistant new tools needs an admin account."
     return True, ""
@@ -1165,6 +1169,8 @@ def render_sidebar(secrets):
             ss.last_upload_report = []
             st.rerun()
 
+        model_ui.model_picker()                   # 🧠 AI model: Automatic / OpenAI / Ollama + model + downloads
+
         st.markdown("### ⚙️ Settings")
         if "look_mode" not in ss:                 # the widgets start from the saved preferences
             ss.look_mode = ss.get("pref_look", "role")
@@ -1431,6 +1437,7 @@ def main():
     sync_google_sign_in()
     if session.refresh_user():
         attach_account()
+        model_ui.apply_starting_choice()          # the account's saved AI model (or the admin's defaults)
     page = st.navigation(build_pages(), position="top")
     if st.session_state.get("user"):
         session.account_box()

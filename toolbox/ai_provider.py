@@ -28,6 +28,20 @@ What this file provides:
                                 existing code works unchanged. Also: usage counting,
                                 a spending guard and a manual override.
 
+How each model is called (toolbox/model_catalog.py knows every model in the app's list):
+    - Most models: Chat Completions as it is.
+    - Luna / Terra / gpt-5.6-sol models: reasoning_effort="none" is added, because OpenAI refuses
+      tools together with their default reasoning in Chat Completions.
+    - gpt-6.2-sol, gpt-6-astra, gpt-6.3-astra, gpt-5.3-codex, gpt-5.4-pro: tools only work in the newer
+      Responses API, so the request is translated (to_responses_request) and the answer is translated
+      back (from_responses) into the usual shape - the rest of the program does not notice.
+    - Self-repair for models that are not in the catalogue yet: when OpenAI refuses a request with a
+      known message ("set reasoning_effort to 'none'", "use /v1/responses", "use max_completion_tokens",
+      "temperature is not supported"), the request is fixed, retried once, and the fix is remembered
+      for that model (repair_request / LEARNED).
+    - chain.set_model("openai", "gpt-6-luna") switches the model while the program runs (each web
+      visitor has their own chain, so one person's choice never changes another's).
+
 How switching works:
     - A request goes to the active provider (the first in the order that is not
       "cooling down").
@@ -60,7 +74,7 @@ import urllib.parse
 import urllib.request
 from types import SimpleNamespace
 
-from . import parallel
+from . import model_catalog, parallel
 from .errors import ToolboxError
 
 try:
@@ -73,8 +87,9 @@ except ImportError:                       # pragma: no cover - openai is a proje
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 
-# Moderately priced, capable models, cheapest-capable first (the account's own list decides)
-OPENAI_MODEL_PREFERENCE = ["gpt-4.1-mini", "gpt-4o-mini", "gpt-5-mini", "gpt-4.1-nano", "gpt-5-nano"]
+# Cheapest capable models first (toolbox/model_catalog.py: official prices; the account's own list decides)
+OPENAI_MODEL_PREFERENCE = list(model_catalog.OPENAI_ORDER)
+MAX_REPAIRS = 3                           # request fixes tried for one provider before giving up
 
 STICKY_SECONDS = 600                      # how long a failed provider is skipped
 DEFAULT_MAX_SESSION_TOKENS = 300_000      # spending guard for cloud providers
@@ -87,6 +102,8 @@ PROVIDER_DEFAULTS = {
 }
 
 _local_slots = {}                          # base_url -> semaphore: requests a local server may run at once
+LEARNED = {}                               # (base_url, model) -> {"options": {...}, "drop": set(), "api": str}
+_learned_lock = threading.Lock()
 _local_slots_lock = threading.Lock()
 _KEY_PATTERN = re.compile(r"\b(sk-(?:proj-|svcacct-|admin-)?)[A-Za-z0-9_\-]{8,}")
 
@@ -164,7 +181,9 @@ class Provider:
             raise ToolboxError(f"The provider '{name}' needs an API key.")
         defaults = PROVIDER_DEFAULTS.get(name, PROVIDER_DEFAULTS["ollama"])
         self.name = name
-        self.base_url = base_url.rstrip("/")
+        # "localhost" makes Windows try IPv6 first, which Ollama does not listen on: about 2 s lost per
+        # connection. 127.0.0.1 is the same computer and connects at once.
+        self.base_url = base_url.rstrip("/").replace("://localhost:", "://127.0.0.1:")
         self._api_key = api_key
         self.model = (model or "").strip()
         self.cloud = not _is_local(self.base_url)
@@ -398,6 +417,286 @@ def check_provider(provider, timeout=CHECK_TIMEOUT):
     # a provider that failed the check is skipped for a while, then tried again (it may come back)
     provider.cooldown_until = 0.0 if status["available"] else time.time() + STICKY_SECONDS
     return status
+
+
+# ---------------------------------------------------------------------------
+# Calling each model the way it needs
+# ---------------------------------------------------------------------------
+def _learned(provider):
+    """
+    What was learned about calling this provider's current model (fixes that worked before).
+
+    Inputs:
+        provider (Provider): The provider.
+
+    Returns:
+        dict: {"options": dict, "drop": set, "api": str | None} (a fresh entry when nothing was learned).
+    """
+    key = (provider.base_url, provider.model)
+    with _learned_lock:
+        return LEARNED.setdefault(key, {"options": {}, "drop": set(), "api": None})
+
+
+def is_openai_api(provider):
+    """
+    Whether the provider is OpenAI's own API (only then are OpenAI-specific settings added).
+
+    Inputs:
+        provider (Provider): The provider.
+
+    Returns:
+        bool: True for the OpenAI provider / api.openai.com.
+    """
+    return provider.name == "openai" or "api.openai.com" in provider.base_url
+
+
+def uses_responses(provider):
+    """
+    Whether this provider's model must be called through the Responses API.
+
+    Inputs:
+        provider (Provider): The provider.
+
+    Returns:
+        bool: True for models such as gpt-6.3-astra (catalogue) or models that asked for it (learned).
+    """
+    if not is_openai_api(provider):
+        return False
+    learned = _learned(provider)
+    if learned["api"]:
+        return learned["api"] == "responses"
+    return model_catalog.api_mode(provider.model) == "responses"
+
+
+def request_settings(provider, options):
+    """
+    The request options for this provider's model: the caller's options plus what the model needs.
+
+    Inputs:
+        provider (Provider): The provider.
+        options (dict):      The caller's options (tools, response_format ...).
+
+    Returns:
+        dict: The options to send (a new dict).
+    """
+    settings = dict(options)
+    if is_openai_api(provider):
+        if not uses_responses(provider):
+            for key, value in model_catalog.request_options(provider.model).items():
+                settings.setdefault(key, value)
+        learned = _learned(provider)
+        settings.update(learned["options"])
+        for key in learned["drop"]:
+            settings.pop(key, None)
+    else:                                    # local models: hidden "thinking" off where the model allows it
+        for key, value in model_catalog.local_request_options(provider.model).items():
+            settings.setdefault(key, value)
+    return settings
+
+
+def repair_request(error, provider, settings):
+    """
+    Fix a request that OpenAI refused because of a setting, and remember the fix for this model.
+
+    Inputs:
+        error (Exception):   The refusal.
+        provider (Provider): The provider.
+        settings (dict):     The options that were sent (changed in place).
+
+    Returns:
+        str | None: What was fixed ("reasoning_effort", "responses", "max_completion_tokens", "temperature",
+                    "dropped reasoning_effort"), or None when this error cannot be fixed by changing settings.
+    """
+    if not is_openai_api(provider):
+        return None
+    message = (getattr(error, "message", None) or str(error)).lower()
+    learned = _learned(provider)
+    responses_now = uses_responses(provider)
+    with _learned_lock:
+        if (not responses_now and "reasoning_effort" in message and "'none'" in message
+                and "does not support 'none'" not in message and settings.get("reasoning_effort") != "none"):
+            settings["reasoning_effort"] = "none"
+            learned["options"]["reasoning_effort"] = "none"
+            return "reasoning_effort"
+        if not responses_now and ("v1/responses" in message or "does not support 'none'" in message
+                                  or "does not support 'minimal'" in message):
+            learned["api"] = "responses"
+            learned["options"].pop("reasoning_effort", None)
+            settings.pop("reasoning_effort", None)
+            return "responses"
+        if "max_tokens" in message and "max_completion_tokens" in message and "max_tokens" in settings:
+            settings["max_completion_tokens"] = settings.pop("max_tokens")
+            return "max_completion_tokens"
+        if ("temperature" in message and ("unsupported" in message or "not support" in message)
+                and "temperature" in settings):
+            settings.pop("temperature")
+            learned["drop"].add("temperature")
+            return "temperature"
+        if "reasoning_effort" in message and ("unrecognized" in message or "unknown" in message
+                                              or "not supported" in message) and "reasoning_effort" in settings:
+            settings.pop("reasoning_effort")
+            learned["drop"].add("reasoning_effort")
+            return "dropped reasoning_effort"
+    return None
+
+
+def _field(item, name, default=None):
+    """
+    Read a field from an SDK object or a dict.
+
+    Inputs:
+        item (object | dict): The item.
+        name (str):           The field.
+        default (any):        Value when missing.
+
+    Returns:
+        any: The value.
+    """
+    if isinstance(item, dict):
+        return item.get(name, default)
+    return getattr(item, name, default)
+
+
+def _content_parts(content):
+    """
+    Translate a chat message's content into Responses API content.
+
+    Inputs:
+        content (str | list): Chat content (text, or parts with "text" / "image_url").
+
+    Returns:
+        str | list: Text, or a list of {"type": "input_text" | "input_image", ...} parts.
+    """
+    if not isinstance(content, list):
+        return "" if content is None else str(content)
+    parts = []
+    for part in content:
+        kind = _field(part, "type")
+        if kind == "text":
+            parts.append({"type": "input_text", "text": str(_field(part, "text", ""))})
+        elif kind == "image_url":
+            image = _field(part, "image_url", {})
+            parts.append({"type": "input_image", "image_url": _field(image, "url", image if isinstance(image, str)
+                                                                    else "")})
+    return parts
+
+
+def to_responses_request(messages, options):
+    """
+    Translate a Chat Completions request into a Responses API request.
+
+    Inputs:
+        messages (list[dict]): Chat messages (system, user, assistant with tool_calls, tool results).
+        options (dict):        Chat options: tools, response_format, max_tokens / max_completion_tokens,
+                               temperature (others are left out).
+
+    Returns:
+        dict: Keyword arguments for client.responses.create(...) except the model.
+    """
+    instructions, items = [], []
+    for message in messages or []:
+        role = _field(message, "role")
+        content = _field(message, "content")
+        if role in ("system", "developer"):
+            if content:
+                instructions.append(content if isinstance(content, str) else str(content))
+        elif role == "tool":
+            items.append({"type": "function_call_output", "call_id": str(_field(message, "tool_call_id", "")),
+                          "output": content if isinstance(content, str) else json.dumps(content, default=str)})
+        elif role == "assistant":
+            if content:
+                items.append({"role": "assistant", "content": content if isinstance(content, str) else str(content)})
+            for call in _field(message, "tool_calls") or []:
+                function = _field(call, "function", {})
+                items.append({"type": "function_call", "call_id": str(_field(call, "id", "")),
+                              "name": str(_field(function, "name", "")),
+                              "arguments": _field(function, "arguments", "") or "{}"})
+        else:
+            items.append({"role": "user", "content": _content_parts(content)})
+    request = {"input": items, "store": False}
+    if instructions:
+        request["instructions"] = "\n\n".join(instructions)
+    tools = []
+    for tool in options.get("tools") or []:
+        function = _field(tool, "function", {})
+        tools.append({"type": "function", "name": _field(function, "name"),
+                      "description": _field(function, "description", "") or "",
+                      "parameters": _field(function, "parameters", {"type": "object", "properties": {}}),
+                      "strict": False})
+    if tools:
+        request["tools"] = tools
+    response_format = options.get("response_format")
+    if isinstance(response_format, dict) and response_format.get("type") == "json_object":
+        request["text"] = {"format": {"type": "json_object"}}
+    limit = options.get("max_completion_tokens") or options.get("max_tokens")
+    if limit:
+        request["max_output_tokens"] = int(limit)
+    if "temperature" in options:
+        request["temperature"] = options["temperature"]
+    return request
+
+
+def from_responses(response):
+    """
+    Translate a Responses API answer into the Chat Completions shape the program uses.
+
+    Inputs:
+        response (object): The client.responses.create(...) result.
+
+    Returns:
+        SimpleNamespace: .choices[0].message (.content, .tool_calls, .role), .usage (prompt_tokens,
+                         completion_tokens, total_tokens, completion_tokens_details) and .model.
+    """
+    texts, calls = [], []
+    for item in _field(response, "output", None) or []:
+        kind = _field(item, "type")
+        if kind == "message":
+            for part in _field(item, "content", None) or []:
+                if _field(part, "type") in ("output_text", "text"):
+                    texts.append(str(_field(part, "text", "")))
+        elif kind == "function_call":
+            calls.append(SimpleNamespace(id=str(_field(item, "call_id", "") or _field(item, "id", "")),
+                                         type="function",
+                                         function=SimpleNamespace(name=str(_field(item, "name", "")),
+                                                                  arguments=_field(item, "arguments", "") or "{}")))
+    usage = _field(response, "usage", None)
+    input_tokens = int(_field(usage, "input_tokens", 0) or 0)
+    output_tokens = int(_field(usage, "output_tokens", 0) or 0)
+    details = _field(usage, "output_tokens_details", None)
+    reasoning = int(_field(details, "reasoning_tokens", 0) or 0)
+    message = SimpleNamespace(role="assistant", content="".join(texts) if texts else ("" if calls else ""),
+                              tool_calls=calls or None)
+    return SimpleNamespace(
+        choices=[SimpleNamespace(index=0, message=message, finish_reason="tool_calls" if calls else "stop")],
+        usage=SimpleNamespace(prompt_tokens=input_tokens, completion_tokens=output_tokens,
+                              total_tokens=int(_field(usage, "total_tokens", 0) or input_tokens + output_tokens),
+                              completion_tokens_details=SimpleNamespace(reasoning_tokens=reasoning)),
+        model=_field(response, "model", None))
+
+
+def send_request(provider, messages, settings):
+    """
+    Send one request to one provider, through the API its model needs.
+
+    Inputs:
+        provider (Provider):   The provider.
+        messages (list[dict]): Chat messages.
+        settings (dict):       Options from request_settings().
+
+    Returns:
+        object: A response in the Chat Completions shape.
+
+    Raises:
+        Exception: Whatever the client raises.
+    """
+    client = provider.client()
+    if uses_responses(provider):
+        if not hasattr(client, "responses"):
+            raise ToolboxError(f"{provider.model} needs the Responses API, which this client does not have "
+                               "(pip install -U openai).")
+        request = to_responses_request(messages, settings)
+        return from_responses(client.responses.create(model=provider.model, **request))
+    return client.chat.completions.create(model=provider.model, messages=messages, **settings)
 
 
 class _Completions:
@@ -685,6 +984,66 @@ class ProviderChain:
         self.forced = name
         return f"Only {next(p.label for p in self.providers if p.name == name)} will be used (/provider auto to undo)."
 
+    def set_model(self, name, model):
+        """
+        Use another model on one provider from now on (e.g. set_model("openai", "gpt-6-luna")).
+
+        Inputs:
+            name (str):  The provider ("openai", "ollama" ...).
+            model (str): The model id.
+
+        Returns:
+            str: A short confirmation, e.g. "OpenAI gpt-6-luna".
+
+        Raises:
+            ToolboxError: If there is no such provider or the model name is not valid.
+        """
+        clean = model_catalog.clean_model_name(model)
+        if not clean:
+            raise ToolboxError(f"'{str(model)[:60]}' is not a valid model name.")
+        provider = next((p for p in self.providers if p.name == name), None)
+        if provider is None:
+            raise ToolboxError(f"No provider called '{name}'. Available: {', '.join(p.name for p in self.providers)}.")
+        with self._lock:
+            provider.model = clean
+            provider.status = {"available": None, "reason": "not checked yet"}
+            provider.cooldown_until = 0.0
+        return provider.label
+
+    def add_provider(self, provider):
+        """
+        Add a provider to the end of the chain (e.g. a local Ollama model chosen with /model).
+
+        Inputs:
+            provider (Provider): The provider (its name must be new in this chain).
+
+        Returns:
+            Provider: The provider.
+
+        Raises:
+            ToolboxError: If the chain already has a provider with that name.
+        """
+        with self._lock:
+            if any(p.name == provider.name for p in self.providers):
+                raise ToolboxError(f"The chain already has a provider called '{provider.name}'.")
+            self.providers.append(provider)
+            self._usage[provider.name] = {"requests": 0, "prompt_tokens": 0, "completion_tokens": 0,
+                                          "total_tokens": 0}
+        return provider
+
+    def model_of(self, name):
+        """
+        The model a provider uses now.
+
+        Inputs:
+            name (str): The provider name.
+
+        Returns:
+            str | None: The model, or None when there is no such provider.
+        """
+        provider = next((p for p in self.providers if p.name == name), None)
+        return provider.model if provider else None
+
     def usage(self):
         """
         Tokens used in this session, per provider.
@@ -794,13 +1153,12 @@ class ProviderChain:
             if not provider.model:
                 last_error = ToolboxError(f"{provider.name} has no model (set OPENAI_MODEL or MODEL in .env).")
                 continue
-            attempt = dict(options)
-            for _ in range(2):                    # second pass only when JSON mode was refused
+            attempt = request_settings(provider, options)
+            for _ in range(2 + MAX_REPAIRS):      # extra passes only when a setting was refused and fixed
                 try:
                     started = time.time()
                     with local_slot(provider):         # a local server (Ollama) answers one request at a time
-                        response = provider.client().chat.completions.create(model=provider.model,
-                                                                             messages=messages, **attempt)
+                        response = send_request(provider, messages, attempt)
                     self._record(provider, response, latency_ms=int((time.time() - started) * 1000))
                     provider.status = {"available": True, "reason": "ready", "checked": time.time()}
                     self.last_provider = provider
@@ -812,6 +1170,11 @@ class ProviderChain:
                 except KeyboardInterrupt:
                     raise
                 except Exception as error:
+                    fixed = repair_request(error, provider, attempt)
+                    if fixed:                       # e.g. the model needs reasoning_effort="none": retry fixed
+                        if fixed == "responses":
+                            attempt = request_settings(provider, options)
+                        continue
                     if "response_format" in attempt and OPENAI_AVAILABLE and isinstance(error, openai.BadRequestError):
                         attempt.pop("response_format")
                         continue

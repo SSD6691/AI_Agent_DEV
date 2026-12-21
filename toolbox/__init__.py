@@ -46,6 +46,12 @@ Modules:
                          app, plain Unicode text (x², √16, 275625/525) in the terminal.
     role_themes        - page looks that follow the assistant's role (25 colour/font
                          palettes, all checked for WCAG contrast) and the text size.
+    model_catalog      - the AI models users can choose (OpenAI + Ollama): official prices,
+                         how to call each one, capabilities, fit on this computer, recommendations.
+    model_policy       - who may use which AI model, the starting model of a session, the
+                         admin's model settings (defaults, allowed models, picture model).
+    ollama_manager     - the local Ollama server: start it, list models, plan and download
+                         models with progress (one at a time, cancel/resume), delete models.
     mailer             - sends e-mails (codes, notifications) over SMTP such as Gmail,
                          or saves them to an outbox folder while e-mail is not set up.
 

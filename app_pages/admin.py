@@ -12,6 +12,8 @@ Tabs:
     Users             - find an account; set or add to its allowance (or make it unlimited),
                         suspend / re-activate it, make it an admin or a normal user.
     Audit log         - every admin action and important account change.
+    Models            - default OpenAI / local / picture models, which models users may pick, the Ollama
+                        server, installed models (delete) and downloads with live progress, GPU and disk.
     E-mail            - the mail settings (password never shown), the outbox (e-mails saved while
                         SMTP is not set up) and a test e-mail.
 
@@ -22,7 +24,7 @@ here, by another admin. This file is run by st.navigation (app.py) as a page scr
 import streamlit as st
 
 from toolbox import ToolboxError, auth, database, mailer, quotas
-from webui import session
+from webui import models as model_ui, session
 
 
 def _when(value):
@@ -367,11 +369,11 @@ def render():
         st.error("This page is for admins only.")
         st.stop()
     st.title("Admin")
-    tabs = st.tabs(["Overview", "Renewal requests", "Users", "Audit log", "E-mail"])
+    tabs = st.tabs(["Overview", "Renewal requests", "Users", "Models", "Audit log", "E-mail"])
     with tabs[0]:
         overview_tab()
-    for tab, part in zip(tabs[1:], (lambda: requests_tab(user), lambda: users_tab(user), audit_tab,
-                                    lambda: email_tab(user))):
+    for tab, part in zip(tabs[1:], (lambda: requests_tab(user), lambda: users_tab(user),
+                                    lambda: model_ui.admin_models_tab(user), audit_tab, lambda: email_tab(user))):
         with tab:
             try:
                 part()
