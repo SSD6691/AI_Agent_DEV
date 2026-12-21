@@ -71,9 +71,9 @@ from pathlib import Path
 import streamlit as st
 
 import assistant_5 as a5
-from toolbox import (ToolboxError, activity, ai_provider, auth, avatar, database, document_reader, document_search,
-                     formatting, quotas, tool_learning)
-from webui import models as model_ui, session
+from toolbox import (ToolboxError, activity, ai_provider, auth, avatar, chat_export, database, document_reader,
+                     document_search, formatting, hero_themes, personas, quotas, tool_learning)
+from webui import downloads, models as model_ui, session
 
 # ---------------------------------------------------------------------------
 # Settings
@@ -426,13 +426,13 @@ def avatar_svg(expression=None, size=256):
     ss = st.session_state
     try:
         return avatar.make_avatar(theme=current_theme(), expression=expression or ss.expression,
-                                  skin=ss.skin, hair=ss.hair, size=size)
+                                  skin=ss.skin, hair=ss.hair, outfit=session.hero_outfit(), size=size)
     except ToolboxError:
         return avatar.make_avatar(size=size)
 
 
 @st.cache_data(show_spinner=False, max_entries=512)
-def _png_cached(theme, expression, skin, hair):
+def _png_cached(theme, expression, skin, hair, outfit=None):
     """
     Cache of still PNG avatars for chat bubbles.
 
@@ -447,7 +447,7 @@ def _png_cached(theme, expression, skin, hair):
     """
     try:
         return avatar.avatar_png(avatar.make_avatar(theme=theme, expression=expression, skin=skin, hair=hair,
-                                                    animated=False), size=96)
+                                                    outfit=outfit, animated=False), size=96)
     except ToolboxError:
         return None
 
@@ -467,7 +467,7 @@ def bubble_avatar(expression="idle"):
         return ss.avatar_upload
     if ss.avatar_mode == "emoji":
         return ss.avatar_emoji or "🤖"
-    return _png_cached(current_theme(), expression, ss.skin, ss.hair) or "🤖"
+    return _png_cached(current_theme(), expression, ss.skin, ss.hair, session.hero_outfit()) or "🤖"
 
 
 def hero_html(expression=None):
@@ -496,7 +496,13 @@ def hero_html(expression=None):
     active = chain.active() if chain is not None else None
     ai = f"{active.label}" if active else "AI not configured"
     files = len(files_overview()["files"])
-    return (f'<div class="hero">{image}<div><h1>{APP_TITLE} · {html.escape(theme["label"])}</h1>'
+    top = hero_themes.header(ss.role, current_theme())      # superheroes: their name, motto and emblem
+    emblem = (f'<span class="emblem" style="display:inline-block;vertical-align:middle;margin-right:.4rem">'
+              f'{hero_themes.logo_svg(ss.role, current_theme(), size=40)}</span>'
+              if ss.get("pref_look", "role") == "role" and top["hero"] else "")
+    motto = f'<div class="sub"><i>{html.escape(top["tagline"])}</i></div>' if top["tagline"] else ""
+    title = top["title"] if top["hero"] else theme["label"]
+    return (f'<div class="hero">{image}<div><h1>{emblem}{APP_TITLE} · {html.escape(title)}</h1>{motto}'
             f'<div class="sub">{html.escape(ss.role[:120])}</div>'
             f'<span class="pill">🤖 {html.escape(ai)}</span> <span class="pill">📁 {files} file(s)</span> '
             f'<span class="pill">🔒 masking {"on" if ss.engine["redact"] else "off"}</span></div></div>')
@@ -766,6 +772,8 @@ def command_allowed(text):
         return False, "Managing learned tools needs an admin account."
     if word == "/model":
         return False, "Choose the AI model in the sidebar (🧠 AI model)."
+    if word == "/export":
+        return False, "Use ⬇️ Download chat in the sidebar to download the chat."
     if word == "/learn" and not st.session_state.admin:
         return False, "Teaching the assistant new tools needs an admin account."
     return True, ""
@@ -1092,12 +1100,27 @@ def render_sidebar(secrets):
     ss = st.session_state
     with st.sidebar:
         st.markdown("### 🎭 Persona")
-        keys = list(PRESET_ROLES)
-        labels = {key: f"{avatar.THEMES[key]['emoji']} {avatar.THEMES[key]['label']}" for key in keys}
-        preset = st.selectbox("Choose a role", keys, format_func=labels.get, key="preset_role")
+        groups = {"everyday": "Everyday", "DC": "DC heroes", "Marvel": "Marvel heroes"}
+        st.segmented_control("Role type", list(groups), format_func=groups.get, key="role_group", required=True,
+                             default="everyday")
+        group = ss.get("role_group") or "everyday"
+        if group == "everyday":
+            everyday = dict(PRESET_ROLES)
+            everyday.update({key: data[2] for key, data in personas.EXTRA_ROLES.items()})
+            labels = {key: f"{avatar.THEMES[key]['emoji']} {avatar.THEMES[key]['label']}" for key in PRESET_ROLES}
+            labels.update({key: f"{data[1]} {data[0]}" for key, data in personas.EXTRA_ROLES.items()})
+            preset = st.selectbox("Choose a role", list(everyday), format_func=labels.get, key="preset_role")
+            chosen = everyday[preset]
+        else:
+            heroes = {h["key"]: h for h in personas.heroes(group)}
+            pick = st.selectbox("Choose a hero", list(heroes), key=f"preset_hero_{group}",
+                                format_func=lambda k: f"{heroes[k]['emoji']} {heroes[k]['name']}")
+            chosen = personas.role_text(pick)
+            st.caption(f"*{heroes[pick]['tagline']}* – the whole page takes on {heroes[pick]['name']}'s colours, "
+                       "fonts and emblem.")
         custom = st.text_input("…or describe your own role", placeholder="e.g. a strict maths teacher", max_chars=200)
         if st.button("Apply role", type="primary"):
-            ss.role = (custom.strip() or PRESET_ROLES[preset])[:200]
+            ss.role = (personas.resolve_role(custom.strip()) if custom.strip() else chosen)[:200]
             ss.expression = "happy"
             current = recorder()
             if current is not None:               # a new role starts a new saved conversation
@@ -1195,16 +1218,17 @@ def render_sidebar(secrets):
             st.caption("🤖 No AI configured – quick commands still work.")
 
         st.markdown("### 🧹 Session")
-        left, right = st.columns(2)
-        if left.button("Clear chat"):
+        if st.button("Clear chat"):
             ss.messages, ss.history = [], [{"role": "system", "content": ""}]
             ss.engine["last_groups"], ss.expression = [], "idle"
             current = recorder()
             if current is not None:               # the next message starts a new saved conversation
                 current.conversation_id = None
             st.rerun()
-        right.download_button("Transcript", data=transcript_markdown(), file_name="assistant5_chat.md",
-                              mime="text/markdown")
+        with st.expander("⬇️ Download chat", expanded=False):
+            chat = chat_export.make_chat(chat_export.from_web(ss.messages), f"{APP_TITLE} chat", ss.role,
+                                         session.current_look())
+            downloads.download_box(chat, "chat")
 
 
 def transcript_markdown():
@@ -1424,7 +1448,12 @@ def main():
     Returns:
         None.
     """
-    st.set_page_config(page_title=f"{APP_TITLE} – AI chat assistant", page_icon="🤖", layout="centered")
+    previous = st.session_state                           # the tab icon follows the role (🦇 for Batman ...)
+    try:
+        icon = hero_themes.tab_icon(previous.get("role", ""), session.current_theme()) if "role" in previous else "🤖"
+    except Exception:
+        icon = "🤖"
+    st.set_page_config(page_title=f"{APP_TITLE} – AI chat assistant", page_icon=icon, layout="centered")
     st.markdown(CSS, unsafe_allow_html=True)
     load_secrets()
     cleanup_old_sessions()

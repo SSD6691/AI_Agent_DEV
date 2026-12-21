@@ -9,10 +9,12 @@ explains the results instead of guessing. It can also **read the files you give 
 Excel, PowerPoint, images and about 180 other formats) and answer questions about them, with sources.
 Files are **optional**: you can simply ask a question.
 
-The assistant takes on any **role** you give it (teacher, pirate, chef…), and its **illustrated
-avatar** changes to match. In the web app the avatar's expression shows what the agent is doing
-(thinking, reading, calculating, learning), and the **whole page** – colours, background, fonts – follows
-the role too.
+The assistant takes on any **role** you give it (teacher, pirate, chef…), including **20 DC and
+Marvel superheroes** (Batman, Wonder Woman, Spider-Man, Iron Man …), and its **illustrated avatar**
+changes to match. In the web app the avatar's expression shows what the agent is doing (thinking,
+reading, calculating, learning), and the **whole page** – colours, background pattern, fonts, emblem,
+logo and tab icon – follows the role too. Any chat can be **downloaded** as Word, PDF, Excel,
+PowerPoint, a web page, Markdown, text, CSV, JSON or PNG/JPEG pictures.
 
 The web app is ready to be **shared**: people **sign in with their own e-mail account** (password,
 e-mailed one-time code, or Google), **everything is stored in a database** – conversations, tool calls,
@@ -29,7 +31,9 @@ uploaded files and the **input / output / total tokens** of every AI call – an
 | 📁 **Files** | 14 kinds of document + 96 image formats, BM25 search with citations ("payslip.pdf, page 1") |
 | 🖼️ **Images** | Facts/EXIF/GPS, text via OCR (Tesseract), descriptions via a local vision model |
 | 🎓 **Learning** | When no tool fits, the AI can write a new one: safety-checked, sandbox-tested, saved only after you approve |
-| 🎭 **Roles & avatar** | 25 drawn avatar themes × 7 expressions, made locally as SVG |
+| 🎭 **Roles & avatar** | 25 drawn avatar themes × 7 expressions, made locally as SVG; 30 ready-made roles incl. 20 superheroes |
+| 🦸 **Superhero looks** | Each hero gets its own page: colours, original background pattern, Google fonts, emblem, logo, tab icon, motto, corner style, avatar colours (tone only – tools and facts unchanged) |
+| ⬇️ **Chat download** | 11 formats (DOCX, PDF, XLSX, PPTX, HTML, MD, TXT, CSV, JSON, PNG, JPEG) in the role's colours; generated passwords and PINs left out by default |
 | 👤 **Accounts** | Sign up with e-mail (confirmed by code), password or one-time code (OTP) sign-in, forgot password, Google sign-in, admins |
 | 🗄️ **Database** | SQLite locally or Postgres (`DATABASE_URL`): users, conversations, messages, tool calls, files, token usage, audit log |
 | 🎟️ **Token allowance** | Per-account allowance (default 100,000), checked before every AI call; renewal requests approved by admins, e-mail notifications |
@@ -38,7 +42,7 @@ uploaded files and the **input / output / total tokens** of every AI call – an
 | 🎨 **Role looks** | 25 page looks (colours, background, fonts) that follow the role, text-size control, all checked for WCAG contrast |
 | 🔗 **Sharing** | Public link (`share_app.py`), Streamlit Cloud + Neon, Google Colab, Databricks notebook and Databricks Apps ([SHARING.md](SHARING.md)) |
 | 🔒 **Privacy & safety** | ID numbers masked before cloud AI, file text treated as data, two-layer code sandbox, hashed passwords and codes, generated secrets never stored |
-| ✅ **Tested** | 25 automated test suites (no network needed) on Python 3.15, plus live tests and a model benchmark |
+| ✅ **Tested** | 27 automated test suites (no network needed) on Python 3.15, plus live tests and a model benchmark |
 
 ---
 
@@ -69,6 +73,8 @@ uploaded files and the **input / output / total tokens** of every AI call – an
    - [3.20 Choosing and calling AI models](#320-choosing-and-calling-ai-models)
    - [3.21 Local models: automatic downloads](#321-local-models-automatic-downloads)
    - [3.22 Fast local models](#322-fast-local-models)
+   - [3.23 Superhero roles and looks](#323-superhero-roles-and-looks)
+   - [3.24 Downloading a chat](#324-downloading-a-chat)
 4. [Configuration](#4-configuration)
 5. [Security and privacy model](#5-security-and-privacy-model)
 6. [Testing](#6-testing)
@@ -191,10 +197,11 @@ In the web app, **"Ask about: All files / one file"** narrows the search to a si
 | `/tokens` | your allowance + all-time usage from the database | | `/model …` | show / change the AI model (§2.6) |
 | `/wifi` | `/wifi "Home Net" s3cret` | | `/learn [what]` 🤖 | teach a new tool (admin on the web) |
 | `/strength` | `/strength hello123` | | `/learned …` | list / test / approve / delete learned tools |
-| `/dice` | `/dice 3 20` | | | |
+| `/dice` | `/dice 3 20` | | `/export FORMAT` | save the chat as a file (terminal; §2.7) |
 
-Terminal chat words: `help`, `tools`, `files`, `history`, `clear`, `role`, `whoami`,
-`memory on|off`, `privacy`, `quit`. Start options: `--ask`, `--role`, `--no-memory`, `--no-welcome`.
+Terminal chat words: `help`, `tools`, `files`, `history`, `clear`, `role`, `role batman`, `roles`,
+`whoami`, `memory on|off`, `privacy`, `quit`. Start options: `--ask`, `--role` (e.g. `--role spiderman`),
+`--no-memory`, `--no-welcome`.
 
 ### 2.4 Roles and the avatar
 
@@ -211,6 +218,23 @@ To see every look, run `python -m toolbox.avatar` and open `Output_Files/avatar_
 
 In the web app the **page look** follows the role as well (see [§3.19](#319-page-looks-that-follow-the-role)):
 *Settings → Page look: Match my role / Standard* and *Text size: Small … Extra large*.
+
+**Ready-made roles.** The sidebar's *Persona* box has three groups:
+
+| Group | Roles |
+|---|---|
+| **Everyday** | the 25 avatar roles above, plus travel guide, career coach, storyteller, historian and yoga instructor |
+| **DC heroes** | Superman, Batman, Wonder Woman, The Flash, Aquaman, Green Lantern, Cyborg, Shazam, Martian Manhunter, Supergirl |
+| **Marvel heroes** | Spider-Man, Iron Man, Captain America, Thor, Hulk, Black Panther, Black Widow, Doctor Strange, Wolverine, Captain Marvel |
+
+You can also type a hero's name in *…or describe your own role* (`spiderman`, `captain america`).
+A hero changes **only the tone** (Batman is calm and precise, Spider-Man cracks jokes): the assistant still
+uses its tools, and every fact, number and calculation stays exactly right. The **whole page** changes with
+the hero – see [§3.23](#323-superhero-roles-and-looks). In the terminal: `roles` lists every role,
+`role batman` switches, `python assistant_5.py --role "wonder woman"` starts as a hero.
+
+The heroes are an unofficial fan tribute: names only. The emblems, patterns, mottos and avatar are the
+app's own simple designs – no official logos, costumes, artwork or quotes are used.
 
 ### 2.5 The web app's pages
 
@@ -252,6 +276,28 @@ thinking switched off. See [§3.22](#322-fast-local-models).
 | `/model auto` | automatic switching again |
 | `/model restart` | restart Ollama (when a local model is stuck on the CPU and answers slowly) |
 | `python assistant_5.py --model gpt-4o-mini` | start with a model |
+
+### 2.7 Downloading a chat
+
+**Web app:** sidebar → **⬇️ Download chat** → pick a format → **Prepare file** → **Download**.
+Saved conversations: **My account → History** → *⬇️ Download this conversation*.
+**Terminal:** `/export pdf`, `/export docx`, `/export xlsx` … – the file is saved in `Output_Files/`
+(git-ignored), e.g. `Output_Files/assistant5_chat_20261221_1402.pdf`.
+
+| Format | What you get |
+|---|---|
+| Word `.docx` | title band in the role's colour, coloured names, QR codes as pictures |
+| PDF `.pdf` | the same in a PDF (bundled DejaVu font: accents, Greek and maths symbols print; emoji are dropped) |
+| Excel `.xlsx` | one row per message (#, time, who, message), QR codes beside their row |
+| PowerPoint `.pptx` | a title slide in the role's colours, then one slide per message |
+| Web page `.html` | the chat in the role's look; formulas drawn with KaTeX |
+| Markdown / text / CSV / JSON | for notes, other programs and data work |
+| PNG / JPEG | A4-shaped pictures in the role's look; a long chat comes as a `.zip` of pages |
+
+- **Generated passwords, PINs and Wi-Fi QR codes are left out** by default (replaced by
+  "[generated password or PIN left out]"). Untick *Leave out generated passwords and PINs* (web) or add
+  `--with-secrets` (terminal) to keep them. Saved conversations never contain them at all.
+- **Formulas** become readable text (`x² + y²`, `√2`, `a/b`) except in the HTML file, which keeps them.
 
 ---
 
@@ -332,6 +378,7 @@ AI_Agent_DEV/
 ├── app_pages/                the other pages: sign_in.py · account.py · admin.py
 ├── webui/session.py          the signed-in user: preferences, page look, account box, sign-out
 ├── webui/models.py           the 🧠 AI model picker, download progress, Admin → Models tab
+├── webui/downloads.py        the "⬇️ Download chat" box (Chat page and My account → History)
 ├── share_app.py              public link (Cloudflare quick tunnel) + clean project zip
 ├── notebooks/                run_on_colab.ipynb · run_on_databricks.py
 ├── app.yaml                  Databricks Apps configuration
@@ -356,15 +403,19 @@ AI_Agent_DEV/
 │   ├── quotas.py             token allowance guard, renewal requests, admin decisions
 │   ├── parallel.py           order-keeping thread / process maps
 │   ├── formatting.py         readable maths: LaTeX for the web, Unicode text for the terminal
-│   ├── role_themes.py        25 page looks with WCAG contrast checks
+│   ├── role_themes.py        25 page looks (+ 20 hero looks) with WCAG contrast checks
+│   ├── personas.py           20 superheroes (persona, colours, fonts, motto) + 5 extra everyday roles
+│   ├── hero_themes.py        hero looks: original emblems, logos, background patterns, tab icons, header
+│   ├── chat_export.py        download a chat: DOCX, PDF, XLSX, PPTX, HTML, MD, TXT, CSV, JSON, PNG, JPEG
 │   ├── model_catalog.py      20 OpenAI + 20 Ollama models: prices, how to call them, GPU fit, recommendations
 │   ├── model_policy.py       who may use which model, starting model, admin model settings
 │   ├── ollama_manager.py     the local Ollama server: start it, list, plan and download models (progress, resume)
 │   └── errors.py             ToolboxError
-├── tests/                    25 offline test suites + run_all.py; live/ tests use the real AI + the model benchmark
+├── tests/                    27 offline test suites + run_all.py; live/ tests use the real AI + the model benchmark
 ├── MODELS.md                 the AI models: recommendations, official prices, benchmark results, local models
 ├── Input_Files/              your files for the terminal assistant (guide inside)
-├── Output_Files/             saved QR codes, avatar gallery
+├── Output_Files/             saved QR codes, avatar gallery, chats saved with /export (git-ignored)
+├── assets/fonts/             DejaVu Sans (free licence) for PDF and picture downloads
 ├── data/                     assistant5.db, outbox/ (unsent e-mails), auth_secret.key - never committed
 ├── Archive/                  the earlier assistants (zip), kept locally - not published (.gitignore)
 ├── .streamlit/               config.toml (theme, limits) · secrets.toml.example
@@ -1027,6 +1078,57 @@ flowchart LR
 
 ---
 
+### 3.23 Superhero roles and looks
+
+A hero role is just a role text such as `Batman (DC superhero)`. Three small modules turn it into a
+character and a page:
+
+```mermaid
+flowchart LR
+    PICK["Sidebar: Everyday / DC heroes / Marvel heroes<br/>or typed: 'spiderman', role batman, --role"] --> RES["personas.resolve_role()<br/>→ 'Spider-Man (Marvel superhero)'"]
+    RES --> PER["personas.persona_instruction()<br/>tone only, added to the system prompt"]
+    RES --> LOOK["hero_themes.look_key()<br/>→ hero_spider_man"]
+    LOOK --> PAL["role_themes: colours · fonts · pattern · corners<br/>ensure_contrast() as for every look"]
+    LOOK --> EMB["emblem SVG → st.logo + header<br/>emoji → browser tab icon<br/>motto → header"]
+    RES --> AV["avatar: superhero drawing<br/>in the hero's outfit colour"]
+    PER --> AI["AI answers in character,<br/>tools and facts unchanged"]
+```
+
+| Part | Example: Batman | Example: Spider-Man |
+|---|---|---|
+| Page | dark, gold accent, night-sky dot pattern, sharp corners | light, red and blue, web pattern, round corners |
+| Fonts | Cinzel headings, Inter text | Bangers headings, Nunito text |
+| Header | moon emblem, "Every puzzle has an answer. Find it." | web emblem, "Your friendly neighbourhood helper." |
+| Tab icon | 🦇 | 🕷️ |
+| Tone | calm, analytical, few words | friendly, witty, science-loving |
+
+- **Contrast is guaranteed:** every hero palette goes through the same `ensure_contrast()` as the other looks
+  (text ≥ 7:1, links, labels and white-on-colour ≥ 4.5:1), and the tests check all 20.
+- **Original designs only:** emblems are simple geometric badges (a sunburst, a crescent moon, a web, a
+  lightning bolt …), drawn by `hero_themes.py`; no official logo, costume or quote is used.
+- **Everyday roles** get an emblem too (their emoji on a badge in the role's colours) and a tab icon.
+- *Page look → Standard* turns the colours, fonts and logo off; a hand-picked avatar look wins over the hero look.
+
+### 3.24 Downloading a chat
+
+```mermaid
+flowchart LR
+    WEB["Chat page<br/>st.session_state.messages"] --> N1["from_web()"]
+    DB["My account → History<br/>saved messages"] --> N2["from_database()"]
+    TERM["terminal history<br/>/export FORMAT"] --> N3["from_history()"]
+    N1 & N2 & N3 --> CHAT["one chat shape:<br/>who · text · time · QR pictures · secret?"]
+    CHAT --> PREP["prepared():<br/>secrets left out unless kept"]
+    PREP --> F["DOCX · PDF · XLSX · PPTX · HTML<br/>MD · TXT · CSV · JSON · PNG/JPEG"]
+    F --> OUT["web: download button<br/>terminal: Output_Files/"]
+```
+
+- An answer counts as **secret** when a password / PIN / passcode / QR tool ran for it, or the question was
+  a secret command (`/pin`, `/password`, `/qr`, `/wifi` …). Database chats are already scrubbed when saved.
+- The file is built only when you press **Prepare file** (building a PDF on every page refresh would be slow);
+  a prepared file is kept until the chat, the format or the checkbox changes.
+- Text that starts with `=`, `+`, `-` or `@` is stored as text in Excel, so a message can never run as a formula.
+  In the HTML file every message is escaped; only the app's own Markdown formatting becomes HTML.
+
 ## 4. Configuration
 
 Settings are read from `.env`, the environment, and, for the web app, `.streamlit/secrets.toml`,
@@ -1098,6 +1200,7 @@ Theme, upload size and toolbar settings are in `.streamlit/config.toml`.
 | Secrets in the database | Generated passwords, PINs and QR contents are never stored – only kind, length and strength |
 | Admin actions | Admin rights re-checked in the database on every page and action; everything in the audit log |
 | Unsafe HTML in answers | Model output is rendered as Markdown only; visitor-controlled text is HTML-escaped |
+| Secrets in downloaded chats | Generated passwords, PINs and Wi-Fi QR codes are left out of downloads by default; Excel cells never run as formulas; HTML downloads escape every message |
 
 **Your OpenAI key:** if it was ever shared (in a chat, screenshot or e-mail), create a new one at
 platform.openai.com, delete the old one, and update `.env`.
@@ -1108,7 +1211,7 @@ platform.openai.com, delete the old one, and update `.env`.
 
 ```bash
 pip install -r requirements-dev.txt
-python tests/run_all.py                 # all 25 suites, about 4 minutes, no network or AI needed
+python tests/run_all.py                 # all 27 suites, about 4 minutes, no network or AI needed
 python tests/run_all.py app avatar      # only suites whose names contain these words
 ```
 
@@ -1139,6 +1242,8 @@ python tests/run_all.py app avatar      # only suites whose names contain these 
 | `test_ollama_manager` | a fake Ollama server: status, plan, download progress, errors, one at a time, cancel, ensure, delete |
 | `test_model_picker` | model rules, the database upgrade from schema 1, the sidebar picker and Admin → Models (users, admins, downloads) |
 | `test_terminal_model` | `/model`, `/model list`, switching, download y/n with progress bar, `--model`, web refusal |
+| `test_heroes` | all 20 heroes (names, aliases, persona, contrast, fonts, patterns, emblems, logos, tab icons, header), extra roles, the system prompt, the grouped picker in the app |
+| `test_chat_export` | every format read back with its own library, secrets left out / kept, formulas as text, QR pictures, emoji, zip of pages, hero colours, terminal `/export`, web download box and History |
 
 Live tests (`tests/live/`, they use your real key / Ollama): `live_web_app.py` (the whole web app),
 `live_model_switch.py` (every way of calling OpenAI models), `live_ollama_download.py` (a real download with
@@ -1242,6 +1347,10 @@ client from the Google Cloud console with `https://<your-app>/oauth2callback` as
 | "Function tools with reasoning_effort are not supported" | Fixed automatically (reasoning_effort="none" / Responses API); update the app if you still see it |
 | A local model is very slow | 1) Admin → Models / `/model`: a ⚠ "running on the CPU" warning → **Restart Ollama** (`/model restart`); 2) use `qwen3:4b-instruct` (no hidden thinking), not `qwen3:4b`; 3) the model may be bigger than the GPU (label "partly on the CPU") |
 | "Ollama is not installed on this computer" | Install it from ollama.com/download; the app starts it and downloads models itself |
+| The hero look does not appear | *Settings → Page look* must be *Match my role*, and *Look* (avatar) must be *Automatic*; a hand-picked avatar look wins |
+| "The PDF font is missing" | Restore `assets/fonts/DejaVuSans.ttf` and `DejaVuSans-Bold.ttf` (from the project or dejavu-fonts.github.io) |
+| A downloaded PDF has gaps where emoji were | Expected: the PDF font has no emoji; use HTML or Word to keep them |
+| The Download button says "Prepare file again" | The chat, format or checkbox changed since the file was prepared; press **Prepare file** |
 
 ---
 
@@ -1285,6 +1394,7 @@ client from the Google Cloud console with `https://<your-app>/oauth2callback` as
 | 7 | **`app.py`** | The web app with per-visitor isolation and the avatar |
 | 8 | **accounts & sharing** | Database with token accounting, e-mail accounts (password, OTP, Google), allowances and renewals, parallel processing, readable maths, role-based page looks, multipage app, public link, Colab and Databricks |
 | 9 | **model choice** | 40-model catalogue with official prices, every OpenAI model callable (reasoning setting, Responses API, self-repair), web picker and `/model`, automatic Ollama downloads, admin model settings, benchmark |
+| 10 | **heroes & downloads** | 20 DC and Marvel superhero roles with their own page looks (colours, patterns, fonts, emblems, logo, tab icon, motto), 5 extra everyday roles, grouped role picker, chat downloads in 11 formats from the web, History and the terminal |
 
 Every earlier feature lives on in `assistant_5.py`: `--ask` (hello_ai), `memory off` (assistant),
 memory (assistant_2), roles (assistant_3) and all tools and commands (assistant_4).

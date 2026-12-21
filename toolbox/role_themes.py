@@ -242,6 +242,12 @@ def get_theme(key):
                "accent_hover", "link", "chip_bg", "chip_text", "border", "hero" (3 colours),
                "heading_font", "body_font"}
     """
+    if isinstance(key, str) and key.startswith("hero_") and key not in THEMES:
+        try:                                            # superhero looks live in toolbox/hero_themes.py
+            from toolbox import hero_themes
+            hero_themes.register()
+        except Exception:
+            pass
     key = key if key in THEMES else "assistant"
     raw = THEMES[key]
     dark = bool(raw.get("dark"))
@@ -258,7 +264,8 @@ def get_theme(key):
             "heading_text": ensure_contrast(raw["hero"][0] if not dark else text, panels, AA_RATIO),
             "accent": accent, "accent_hover": mix(accent, BLACK if not dark else WHITE, 0.15), "link": link,
             "chip_bg": chip_bg, "chip_text": chip_text, "border": mix(raw["accent"], surface, 0.7), "hero": hero,
-            "heading_font": raw["heading"], "body_font": raw["body"]}
+            "heading_font": raw["heading"], "body_font": raw["body"],
+            "pattern": raw.get("pattern"), "radius": raw.get("radius")}
 
 
 def check_theme(theme):
@@ -345,7 +352,7 @@ def _google_fonts_url(fonts):
     """
     families = "&".join(f"family={quote_plus(name)}:wght@400;600;700" if name not in
                         ("Pirata One", "Special Elite", "Pacifico", "Bangers", "Bebas Neue", "Righteous",
-                         "Mountains of Christmas") else f"family={quote_plus(name)}"
+                         "Mountains of Christmas", "Russo One", "Audiowide") else f"family={quote_plus(name)}"
                         for name in dict.fromkeys(fonts))
     return f"https://fonts.googleapis.com/css2?{families}&display=swap"
 
@@ -371,10 +378,20 @@ def css(key, font_size="medium", mode="role"):
     body = _font_stack(t["body_font"], _fallback(t["body_font"]))
     h1, h2, h3 = t["hero"]
     shadow = mix(t["accent"], WHITE if t["dark"] else BLACK, 0.1)
+    pattern = ""
+    if t.get("pattern"):                               # superhero looks: a faint original pattern on the page
+        try:
+            from toolbox import hero_themes
+            uri = hero_themes.pattern_uri(t["pattern"], WHITE if t["dark"] else t["accent"],
+                                          0.10 if t["dark"] else 0.09)
+            pattern = f'url("{uri}") repeat, ' if uri else ""
+        except Exception:
+            pattern = ""
+    corners = {"sharp": "4px", "round": "18px"}.get(t.get("radius") or "", "")
     rules = f"""@import url('{_google_fonts_url([t["heading_font"], t["body_font"]])}');
 {base}:root {{--a5-bg:{t["bg"]}; --a5-surface:{t["surface"]}; --a5-text:{t["text"]}; --a5-muted:{t["muted"]};
   --a5-accent:{t["accent"]}; --a5-link:{t["link"]}; --a5-border:{t["border"]};}}
-[data-testid="stApp"] {{background: linear-gradient(180deg, {t["bg"]} 0%, {t["bg2"]} 100%) fixed; color: {t["text"]};}}
+[data-testid="stApp"] {{background: {pattern}linear-gradient(180deg, {t["bg"]} 0%, {t["bg2"]} 100%) fixed; color: {t["text"]};}}
 [data-testid="stHeader"] {{background: transparent;}}
 [data-testid="stBottom"] > div, [data-testid="stBottomBlockContainer"] {{background: transparent;}}
 [data-testid="stSidebar"] {{background: {t["surface"]}; border-right: 1px solid {t["border"]};}}
@@ -399,6 +416,16 @@ def css(key, font_size="medium", mode="role"):
   {{background: {t["surface"]}; border-color: {t["border"]}; color: {t["text"]};}}
 [data-testid="stBaseButton-secondary"]:hover, [data-testid="stBaseButton-secondaryFormSubmit"]:hover
   {{border-color: {t["link"]}; color: {t["link"]};}}
+[data-testid="stApp"] button[data-testid="stBaseButton-segmented_control"],
+[data-testid="stApp"] button[data-variant="segmented_control"]
+  {{background: {t["surface"]}; border-color: {t["border"]}; color: {t["text"]};}}
+[data-testid="stApp"] button[data-testid="stBaseButton-segmented_controlActive"],
+[data-testid="stApp"] button[data-variant="segmented_control"][aria-checked="true"]
+  {{background: {t["accent"]}; border-color: {t["accent"]}; color: {WHITE};}}
+[data-testid="stChatInput"], [data-testid="stChatInput"] > div
+  {{background: {t["surface"]}; border-color: {t["border"]};}}
+[data-testid="stChatInputTextArea"] {{color: {t["text"]}; caret-color: {t["text"]};}}
+[data-testid="stChatInputTextArea"]::placeholder {{color: {t["muted"]};}}
 .hero {{background: linear-gradient(120deg, {h1} 0%, {h2} 55%, {h3} 100%);
   box-shadow: 0 12px 30px {shadow}55;}}
 .hero h1 {{font-family: {heading}; color: {WHITE};}}
@@ -406,4 +433,7 @@ def css(key, font_size="medium", mode="role"):
 .chip {{background: {t["chip_bg"]}; color: {t["chip_text"]}; border-color: {t["border"]};}}
 .welcome {{background: {t["surface"]}; border-color: {t["border"]}; color: {t["text"]};}}
 """
+    if corners:                                        # superhero looks: sharp or rounded cards and buttons
+        rules += (f".hero, .welcome, [data-testid=\"stChatMessage\"], [data-testid=\"stBaseButton-primary\"], "
+                  f"[data-testid=\"stBaseButton-secondary\"] {{border-radius: {corners};}}\n")
     return f"<style>\n{rules}</style>"

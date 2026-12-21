@@ -34,7 +34,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from toolbox import ToolboxError, auth, avatar, database, quotas, role_themes
+from toolbox import ToolboxError, auth, avatar, database, hero_themes, personas, quotas, role_themes
 
 LOOKS = {"role": "Match my role", "standard": "Standard"}
 SIZES = {"small": "Small", "medium": "Medium", "large": "Large", "x-large": "Extra large"}
@@ -193,7 +193,44 @@ def current_theme():
     """
     ss = st.session_state
     choice = ss.get("theme_choice", "auto")
-    return choice if choice in avatar.THEMES else avatar.detect_theme(ss.get("role", ""))
+    if choice in avatar.THEMES:
+        return choice
+    role = ss.get("role", "")
+    return personas.avatar_theme_for(role) or avatar.detect_theme(role)
+
+
+def current_look():
+    """
+    The page look in use: a superhero's own look (colours, fonts, pattern) when the role is a hero and the
+    visitor did not pick an avatar look by hand, otherwise the look of current_theme().
+
+    Inputs:
+        None (reads theme_choice and role from the session).
+
+    Returns:
+        str: A role_themes key, e.g. "hero_batman" or "chef".
+    """
+    ss = st.session_state
+    theme = current_theme()
+    if ss.get("theme_choice", "auto") != "auto":
+        return theme
+    return hero_themes.look_key(ss.get("role", ""), theme)
+
+
+def hero_outfit():
+    """
+    The avatar's outfit colour for a superhero role (None for other roles or a hand-picked avatar look).
+
+    Inputs:
+        None.
+
+    Returns:
+        str | None: "#RRGGBB" or None.
+    """
+    ss = st.session_state
+    if ss.get("theme_choice", "auto") != "auto":
+        return None
+    return personas.outfit_for(ss.get("role", ""))
 
 
 def sync_preferences():
@@ -228,11 +265,16 @@ def apply_look():
     """
     ss = st.session_state
     sync_preferences()
-    key = current_theme()
+    key = current_look()
     try:
         st.html(role_themes.css(key, font_size=ss.pref_font, mode=ss.pref_look))
     except Exception:                                   # a look must never break the page
         pass
+    if ss.pref_look == "role":
+        try:                                            # the role's emblem as the app's logo (top of the sidebar)
+            st.logo(hero_themes.logo_svg(ss.get("role", ""), current_theme(), size=96), size="large")
+        except Exception:
+            pass
     return key
 
 

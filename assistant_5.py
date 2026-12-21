@@ -72,6 +72,9 @@ Quick commands (no AI needed, instant): /calc /math /time /convert /password
 /passphrase /strength /dice /files /refresh /read /search /image /pin /passcode
 /pattern /qr /wifi /privacy /learned.  AI commands: /summary <file>
 /ask <file> <question>  /learn [description].
+/export FORMAT saves the chat (docx pdf xlsx pptx html md txt csv json png jpeg)
+in Output_Files; generated passwords and PINs are left out unless you add --with-secrets.
+Roles: "roles" lists them, "role batman" / --role spiderman plays a superhero (tone only).
 Type "help" in the chat for examples of everything.
 
 AI providers (toolbox/ai_provider.py):
@@ -120,9 +123,10 @@ from dotenv import load_dotenv
 from openai import OpenAI, APIConnectionError, APIStatusError, APITimeoutError, OpenAIError
 
 try:
-    from toolbox import (activity, ai_provider, calculator, database, dice, document_reader, document_search,
+    from toolbox import (activity, ai_provider, calculator, chat_export, database, dice, document_reader,
+                         document_search,
                          formatting, image_reader, model_catalog, model_policy, ollama_manager, parallel,
-                         password_generator, quotas, tool_learning, world_clock, ToolboxError)
+                         password_generator, personas, quotas, tool_learning, world_clock, ToolboxError)
     TOOLBOX_IMPORT_ERROR = None
 except ImportError as import_error:   # toolbox folder or one of its libraries missing
     TOOLBOX_IMPORT_ERROR = import_error
@@ -1515,6 +1519,36 @@ sent to the AI model set in .env and is erased when you quit.
 ==============================================""")
 
 
+def export_chat(history, role, text):
+    """
+    Save the conversation as a file in Output_Files (the terminal's /export command).
+
+    Inputs:
+        history (list[dict]): The conversation history (system message first).
+        role (str):           The assistant's role (sets the file's colours, e.g. a superhero's).
+        text (str):           The command, e.g. "/export pdf" or "/export docx --with-secrets".
+
+    Returns:
+        str: A line saying where the file was saved.
+
+    Raises:
+        CommandError: Without a format, or for an unknown one.
+        ToolboxError: If the chat is empty or the file cannot be written.
+    """
+    words = text.split()[1:]
+    keep = any(word.lower() == "--with-secrets" for word in words)
+    formats = [word for word in words if not word.startswith("--")]
+    names = " ".join(chat_export.FORMATS)
+    if not formats:
+        raise CommandError(f"Usage: /export FORMAT [--with-secrets]   formats: {names}\n   e.g. /export pdf")
+    chat = chat_export.make_chat(chat_export.from_history(history), "Assistant 5 chat", role)
+    if not chat["messages"]:
+        raise CommandError("Nothing to save yet - ask something first (and keep memory on: 'memory on').")
+    path = chat_export.save(chat, formats[0], document_reader.OUTPUT_FOLDER, hide_secrets=not keep)
+    note = "" if keep else " (generated passwords and PINs left out)"
+    return f"Saved the chat ({len(chat['messages'])} messages) to {path}{note}"
+
+
 def print_history(history):
     """
     Print the messages the assistant currently remembers (excluding the
@@ -1578,9 +1612,12 @@ def ask_for_role():
     Raises:
         Goodbye: If the user presses Ctrl+C or input ends.
     """
-    print("\nWho should I be? (e.g. a patient science teacher, a law professor)")
+    print("\nWho should I be? (e.g. a patient science teacher, batman, spider-man - type 'roles' for the list)")
     role = read_input("Role : ")
-    return role or DEFAULT_ROLE
+    if role.strip().lower() == "roles":
+        print(personas.format_roles({}))
+        role = read_input("Role : ")
+    return personas.resolve_role(role) or DEFAULT_ROLE
 
 
 def trim_history(history):
@@ -2607,7 +2644,8 @@ def build_system_prompt(role, groups):
     intro = role.rstrip(".") if role.lower().startswith("you are") else f"You are {role.rstrip('.')}"
     rules = " ".join(GROUP_INSTRUCTIONS[group] for group in groups if group in GROUP_INSTRUCTIONS)
     maths = formatting.math_instruction(bool(STATE.get("web")))   # LaTeX on the web, plain text in the terminal
-    return f"{intro}. {ROLE_INSTRUCTION} {ALL_ABILITIES} {CORE_INSTRUCTION} {maths} {rules}".strip()
+    persona = personas.persona_instruction(role)                  # superheroes: their voice (tone only)
+    return f"{intro}. {ROLE_INSTRUCTION} {persona} {ALL_ABILITIES} {CORE_INSTRUCTION} {maths} {rules}".strip()
 
 
 def run_tool(name, arguments):
@@ -3799,6 +3837,13 @@ PASSWORD COMMANDS:
   /pattern <pattern> [count]   /pattern AAAA-9999-!!   (A=upper a=lower 9=digit !=symbol *=any)
   /qr <text> [--save]       QR code in the terminal (--save: PNG+SVG in Output_Files)
   /wifi <name> <password> [security] [--save]   /wifi "Home Net" s3cret
+CHAT DOWNLOAD:
+  /export FORMAT [--with-secrets]   save this chat in Output_Files   /export pdf   /export docx
+                            formats: docx pdf xlsx pptx html md txt csv json png jpeg
+                            (generated passwords and PINs are left out unless you add --with-secrets)
+ROLES:
+  roles                     list every role (everyday, DC heroes, Marvel heroes)
+  role batman               become that role now (heroes change the tone only, never the facts)
 AI PROVIDERS (OpenAI first, Ollama as automatic fallback):
   /provider                 show the providers and which one answers next
   /provider openai|ollama   use only that one          /provider auto   switch automatically again
@@ -3958,8 +4003,11 @@ def chat_loop(client, model, base_url, role):
         if command == "whoami":
             print(f"\n(I am {role}.)")
             continue
-        if command == "role":
-            role = ask_for_role()
+        if command == "roles":
+            print("\n" + personas.format_roles({}))
+            continue
+        if command == "role" or command.startswith("role "):
+            role = personas.resolve_role(user_input.strip()[5:]) if command.startswith("role ") else ask_for_role()
             history[0] = {"role": "system", "content": build_system_prompt(role, [])}
             print(f"\n(I am now {role}. Our conversation so far is kept.)")
             show_welcome(client, model, role, history)
@@ -3968,6 +4016,13 @@ def chat_loop(client, model, base_url, role):
 
         if user_input.lower().split(" ", 1)[0] == "/learn":
             learn_safely(client, model, base_url, user_input)
+            continue
+
+        if user_input.lower().split(" ", 1)[0] == "/export":
+            try:
+                print("\n" + export_chat(history, role, user_input))
+            except (CommandError, ToolboxError) as error:
+                print(f"\n{error}")
             continue
 
         if user_input.lower().split(" ", 1)[0] in AI_COMMANDS:
@@ -4604,7 +4659,8 @@ def main(argv=None):
                            question)
     print_banner(report)
     try:
-        role = options.role.strip() if options.role and options.role.strip() else ask_for_role()
+        role = personas.resolve_role(options.role.strip()) if options.role and options.role.strip() \
+            else ask_for_role()
         chat_loop(client, model, base_url, role)
     except Goodbye:
         print("\n\nAI  : Goodbye! Have a great day.")

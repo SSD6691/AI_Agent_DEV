@@ -41,6 +41,7 @@ from .errors import ToolboxError
 # Tools and commands that create secrets: their values are never stored
 SECRET_TOOLS = {"generate_password", "generate_passphrase", "generate_pin", "generate_complex_passcode",
                 "generate_from_pattern", "password_qr_code", "check_password_strength"}
+SECRET_ANSWER = "[answer with a generated password or PIN hidden]"
 SECRET_COMMANDS = {"/password", "/passphrase", "/pin", "/passcode", "/pattern", "/qr", "/wifi", "/strength"}
 SECRET_ARGUMENT_NAMES = {"text", "password", "passphrase", "pin", "secret", "wifi_password", "characters"}
 SECRET_RESULT_KEYS = {"password", "passwords", "pin", "pins", "passcode", "passcodes", "passphrase", "terminal",
@@ -141,7 +142,8 @@ class Recorder:
         Returns:
             dict: {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "provider": None, "model": None}
         """
-        return {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "provider": None, "model": None}
+        return {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "provider": None, "model": None,
+                "secret": False}
 
     # ----- conversations and messages -----
     def start_conversation(self, role_text=None, theme=None, title=None):
@@ -220,6 +222,8 @@ class Recorder:
         self._ensure_conversation("Conversation")
         with self._lock:
             turn, self.turn = self.turn, self._empty_turn()
+        if turn.get("secret") and not error:           # a generated password / PIN is in the answer text
+            text = SECRET_ANSWER
         row = database.add_message(self.conversation_id, "assistant", text, provider=turn["provider"],
                                    model=turn["model"], input_tokens=turn["input_tokens"],
                                    output_tokens=turn["output_tokens"], total_tokens=turn["total_tokens"],
@@ -265,6 +269,9 @@ class Recorder:
         ok = isinstance(result, dict) and "error" not in result
         row = database.add_tool_call(name, scrub_arguments(name, args), summarise_result(name, result), ok,
                                      conversation_id=self.conversation_id, duration_ms=duration_ms, engine=self.engine)
+        if name in SECRET_TOOLS:                         # the answer will contain the secret: do not store it
+            with self._lock:
+                self.turn["secret"] = True
         if ok and name in SECRET_TOOLS - {"check_password_strength"}:
             self.generated(name.replace("generate_", "").replace("password_qr_code", "qr"), result)
         return row["id"]

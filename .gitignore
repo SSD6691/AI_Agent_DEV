@@ -9,3 +9,5 @@ Output_Files/avatar_gallery.html
 data/
 Output_Files/model_benchmark.json
 Output_Files/model_benchmark.tmp
+# chats saved with /export (may contain private conversations)
+Output_Files/assistant5_chat_*

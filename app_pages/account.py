@@ -19,8 +19,8 @@ Data comes from toolbox/database.py and toolbox/quotas.py. This file is run by s
 
 import streamlit as st
 
-from toolbox import ToolboxError, auth, database, formatting, quotas
-from webui import session
+from toolbox import ToolboxError, auth, chat_export, database, formatting, quotas
+from webui import downloads, session
 
 
 def _when(value):
@@ -189,7 +189,13 @@ def history_tab(user):
         conversation = database.get_conversation(chosen, user_id=user["id"])
         if conversation:
             st.caption(f"Role: {conversation.get('role_text') or 'assistant'}")
-            for message in database.get_messages(chosen):
+            rows = database.get_messages(chosen)
+            with st.expander("⬇️ Download this conversation", expanded=False):
+                chat = chat_export.make_chat(chat_export.from_database(rows),
+                                             conversation.get("title") or "Conversation",
+                                             conversation.get("role_text") or "")
+                downloads.download_box(chat, f"history_{chosen}")
+            for message in rows:
                 if message["sender"] == "user":
                     with st.chat_message("user"):
                         st.markdown(message["content"])
