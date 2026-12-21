@@ -223,11 +223,12 @@ In the web app the **page look** follows the role as well (see [§3.19](#319-pag
 
 ### 2.6 Choosing the AI model
 
-**Which model?** In the benchmark ([MODELS.md](MODELS.md)) every candidate answered all 8 test tasks
-correctly, so the cheapest wins: **`gpt-6-luna`** (about $0.0002 per answer) is the default. On this
-computer (GTX 1650, 4 GB) the local model is **`qwen3:4b-instruct`** – about 1 second per simple answer,
-because it has no hidden "thinking" (the thinking edition `qwen3:4b` needed 25–280 s); `qwen3.5:4b` also
-understands pictures and is used with its thinking switched off. See [§3.22](#322-fast-local-models).
+**Which model?** In the benchmark ([MODELS.md](MODELS.md)) every OpenAI candidate answered all 8 test
+tasks correctly, so the cheapest wins: **`gpt-6-luna`** (about $0.0002 per question) is the default.
+On this computer (GTX 1650, 4 GB) the local model is **`qwen3:4b-instruct`**: about **10 s per question**
+in the app (1 s for a plain reply), because it has no hidden "thinking". The thinking edition `qwen3:4b`
+needed 98 s per question. `qwen3.5:4b` (8/8, about 18 s) also understands pictures and is used with its
+thinking switched off. See [§3.22](#322-fast-local-models).
 
 **Web app – sidebar "🧠 AI model":**
 - *Use:* **Automatic** (OpenAI first, the local model when OpenAI is not available), **OpenAI** or **Ollama**.
@@ -998,6 +999,10 @@ Measured on this computer (GTX 1650, 4 GB) with "What is 17% of 2340?":
 | `qwen3.5:4b`, thinking | 151 s | the same, and half the model sits on the CPU |
 | `qwen3.5:4b`, thinking **off** (`reasoning_effort="none"`) | **2.4 s** | 18 words instead of 1,267 |
 | **`qwen3:4b-instruct`** (no thinking) | **1.1 s** | the non-thinking edition of the same model – the new default |
+
+Over the full 8-task benchmark, measured in the app with tools, file search and instructions
+([MODELS.md](MODELS.md)): `qwen3:4b-instruct` 9.5 s per question (7/8 – one right answer written in words),
+`qwen3.5:4b` 17.6 s (8/8), the thinking edition `qwen3:4b` 98.2 s (8/8).
 
 ```mermaid
 flowchart LR
