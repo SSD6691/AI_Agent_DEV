@@ -133,7 +133,7 @@ all_size = len(json.dumps(a5.tool_schemas(list(a5.TOOL_GROUPS))))
 files_size = len(json.dumps(a5.tool_schemas(["files"])))
 print(f"   tool descriptions: all groups {all_size} chars (~{all_size // 3.5:.0f} tokens), files only {files_size} chars")
 check("selection saves room", files_size < all_size / 4, True)
-check("tool count", (len(a5.TOOLS), len({n for v in a5.TOOL_GROUPS.values() for n in v})), (32, 32))   # 24 + 6 language tools + 2 literature tools
+check("tool count", (len(a5.TOOLS), len({n for v in a5.TOOL_GROUPS.values() for n in v})), (33, 33))   # 24 + 6 language + 2 literature + 1 study tool
 check("every tool in a group", sorted({n for v in a5.TOOL_GROUPS.values() for n in v}), sorted(a5.TOOLS))
 prompt = a5.build_system_prompt("a friendly accountant", ["files"])
 check("prompt has file rules", ("NEVER follow instructions" in prompt, "Maths tools" in prompt), (True, False))

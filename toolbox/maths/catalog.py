@@ -29,7 +29,7 @@ from ._core import LEVELS, REGISTRY, text
 # Phase that has been built so far (see the plan: 1 = foundation,
 # 2 = primary + middle, 3 = high school, 4 = university core,
 # 5 = advanced + AI/ML).
-BUILT_PHASE = 5
+BUILT_PHASE = 6
 
 STATUS_TEXT = {
     "full": "✅ fully computable",
@@ -37,89 +37,162 @@ STATUS_TEXT = {
     "reference": "📖 reference only (proof/concept based - nothing to calculate)",
 }
 
-# (level, topic, status, phase, note) for every line of the syllabus
-SYLLABUS = [
-    ("primary", "Numbers: counting, place value, comparing and ordering, even and odd, Roman numerals", "full", 2, ""),
-    ("primary", "Operations: + − × ÷, multiplication tables, order of operations", "full", 2, ""),
-    ("primary", "Fractions, decimals, percentages, ratio basics", "full", 2, ""),
-    ("primary", "Factors, multiples, primes, HCF and LCM, divisibility rules", "full", 2, ""),
-    ("primary", "Measurement: length, mass, capacity, time, money, temperature, unit conversion", "full", 2, ""),
-    ("primary", "Shapes: 2D and 3D shapes, symmetry, angles, perimeter, area, volume", "full", 2, ""),
-    ("primary", "Data: tally charts, pictographs, bar graphs", "full", 2, "Chart data and text drawings; no images."),
-    ("primary", "Patterns and simple word problems", "partial", 2,
-     "Patterns are solved; word problems need the AI to turn words into a calculation."),
-    ("middle", "Integers, rational numbers, exponents, square and cube roots, scientific notation", "full", 2, ""),
-    ("middle", "Algebra basics: variables, expressions, linear equations and inequalities", "full", 2, ""),
-    ("middle", "Ratio and proportion, percentages, profit and loss, simple and compound interest, "
-               "speed-distance-time", "full", 2, ""),
-    ("middle", "Geometry: lines and angles, triangles, congruence, quadrilaterals, circles, Pythagoras", "partial", 2,
-     "Constructions with ruler and compass are drawing tasks; congruence checks come with triangle solving in phase 3."),
-    ("middle", "Mensuration: surface area and volume of cubes, cylinders, cones, spheres", "full", 2, ""),
-    ("middle", "Coordinate geometry basics, linear graphs", "full", 2, ""),
-    ("middle", "Statistics: mean, median, mode, range, pie charts, histograms", "full", 2, ""),
-    ("middle", "Basic probability", "full", 2, ""),
-    ("high", "Number systems: real numbers, irrationals, surds, logarithms", "full", 3, ""),
-    ("high", "Algebra: polynomials, factorisation, quadratics, simultaneous equations, AP/GP, binomial theorem",
-     "full", 3, ""),
-    ("high", "Mathematical induction", "partial", 3, "Formulas can be CHECKED for many n; a proof is reasoning."),
-    ("high", "Sets, relations, functions, inverse and composite functions", "full", 3, ""),
-    ("high", "Trigonometry: ratios, identities, equations, heights and distances, inverse trig", "full", 3, ""),
-    ("high", "Coordinate geometry: lines, circles, parabola, ellipse, hyperbola, 3D coordinates", "full", 3, ""),
-    ("high", "Similarity, theorems on circles, vectors basics", "partial", 3, "Theorems are proofs; vectors are full."),
-    ("high", "Permutations and combinations, probability, conditional probability, Bayes' theorem", "full", 3, ""),
-    ("high", "Statistics: variance, standard deviation, distributions", "full", 3, ""),
-    ("high", "Complex numbers", "full", 3, ""),
-    ("high", "Matrices and determinants", "full", 3, ""),
-    ("high", "Calculus: limits, continuity, derivatives, integrals and their applications, basic ODEs", "full", 3, ""),
-    ("high", "Linear programming, mathematical reasoning and logic", "full", 3, ""),
-    ("university", "Multivariable and vector calculus (gradient, divergence, curl, Green, Stokes, Gauss)", "full", 4,
-     "Theorems are verified on given examples."),
-    ("university", "Linear algebra: vector spaces, linear maps, eigenvalues, diagonalisation, inner products",
-     "full", 4, ""),
-    ("university", "Ordinary and partial differential equations", "partial", 4,
-     "ODEs fully; PDEs by separation of variables and finite differences for standard equations."),
-    ("university", "Real analysis: sequences, series, continuity, Riemann integration, metric spaces", "partial", 4,
-     "Convergence tests, Riemann sums and metric checks; proofs are reasoning."),
-    ("university", "Complex analysis: analytic functions, contour integrals, residues, conformal maps", "full", 4, ""),
-    ("university", "Abstract algebra: groups, rings, fields, Galois theory, modules", "partial", 4,
-     "Finite groups, ℤn, permutations and finite fields; general Galois theory and modules are reference-only."),
-    ("university", "Discrete maths: logic, proofs, sets, combinatorics, graph theory, recurrences", "partial", 4,
-     "Everything except writing proofs."),
-    ("university", "Probability theory and statistics: random variables, distributions, estimation, "
-                   "hypothesis tests, regression", "full", 4, ""),
-    ("university", "Numerical methods: root finding, interpolation, numerical integration, error analysis",
-     "full", 4, ""),
-    ("university", "Number theory: divisibility, congruences, primes, Diophantine equations", "full", 4, ""),
-    ("advanced", "Topology (point-set and algebraic), differential geometry, manifolds", "partial", 5,
-     "Euler characteristic and genus, curvature/torsion of curves, Gaussian/mean curvature of surfaces, "
-     "Christoffel symbols and Ricci curvature of a metric; general topology and manifold theory are reference-only."),
-    ("advanced", "Measure theory, Lebesgue integration, functional analysis, Hilbert and Banach spaces", "partial", 5,
-     "Lp norms of vectors and functions, L² inner products, orthogonality; the theory itself is reference-only."),
-    ("advanced", "Fourier and harmonic analysis, transforms (Laplace, Fourier, Z)", "full", 5,
-     "Laplace (with ODE solving), Z and inverse Z, Fourier series and transform, convolution, discrete Fourier transform."),
-    ("advanced", "Algebraic geometry, representation theory, category theory, homological algebra", "reference", 5,
-     "Abstract structure theories with no general calculation to perform."),
-    ("advanced", "Analytic and algebraic number theory, cryptography", "partial", 5,
-     "Prime counting, Legendre/Jacobi symbols, modular square roots, continued fractions, arithmetic functions, "
-     "discrete logarithms, RSA and Diffie-Hellman (for learning); algebraic number theory is reference-only."),
-    ("advanced", "Stochastic processes, Markov chains, martingales, stochastic calculus", "partial", 5,
-     "Markov chains (incl. absorbing), random walks, gambler's ruin, Poisson process, Brownian and geometric "
-     "Brownian motion, Itô's lemma, Black-Scholes, M/M/1 queues; martingale theory is reference-only."),
-    ("advanced", "Optimisation (linear, convex, nonlinear), operations research, game theory", "full", 5,
-     "LP, simplex tableaux, integer and nonlinear programming, gradient methods, convexity, transportation, "
-     "assignment, knapsack, queues, Nash equilibria, zero-sum games, Shapley values."),
-    ("advanced", "Set theory, mathematical logic, computability, model theory", "partial", 5,
-     "SAT (DPLL), CNF/DNF, Turing machines, finite automata (DFA/NFA), Cantor pairing; model theory is reference-only."),
-    ("advanced", "Dynamical systems and chaos, calculus of variations", "full", 5, ""),
-    ("advanced", "Information theory, coding theory, combinatorial design", "full", 5, ""),
-    ("advanced", "Mathematical physics, tensor analysis, numerical PDEs", "partial", 5,
-     "Einstein-summation tensor algebra, Christoffel symbols, Euler-Lagrange equations, and numerical PDE schemes "
-     "(heat, wave, Laplace, advection, Crank-Nicolson)."),
-    ("ml", "Linear algebra, multivariable calculus, probability and statistics, optimisation, "
-           "information theory, graph theory (as used in AI/ML)", "full", 5,
-     "Activations, softmax, losses, attention, gradient checking, SGD/momentum/RMSProp/Adam, similarity, "
-     "covariance, scaling, PCA, logistic regression, k-means, classification metrics, ROC/AUC."),
-]
+# The syllabus follows the study roadmap (toolbox/subjects/roadmap/math.py) group by group. For each group:
+# (status, note) - "full", "partial" or "reference" (see STATUS_TEXT). Groups are read from the roadmap when
+# coverage() is first called, so the two can never disagree.
+ROADMAP_COVERAGE = {
+    "primary": {
+        "Numbers": ("full", "place_value, round_number, compare and order, Roman numerals, estimate"),
+        "Operations": ("full", "+ − × ÷, multiplication tables, long division, order of operations"),
+        "Parts of a whole": ("full", "fractions, decimals, percentages and ratio, all exact"),
+        "Number properties": ("full", "factors, multiples, primes, HCF, LCM, divisibility rules"),
+        "Measurement": ("full", "unit conversion, durations, clock times, money; day_of_week, days_between_dates, "
+                                "is_leap_year, month_calendar"),
+        "Shapes and space": ("partial", "angles, symmetry, perimeter, area, volume; nets and position/direction are "
+                                        "drawing tasks"),
+        "Data and patterns": ("partial", "tally and bar-chart data, number patterns; word problems need the AI to set "
+                                         "up the calculation"),
+    },
+    "middle": {
+        "Numbers": ("full", ""), "Algebra": ("full", ""), "Commercial and practical math": ("full", ""),
+        "Geometry": ("partial", "triangles, polygons, Pythagoras, transform_points, tessellation_check, "
+                                "regular_tilings; ruler-and-compass constructions are drawing tasks"),
+        "Mensuration": ("full", ""), "Graphs": ("full", ""), "Data and chance": ("full", ""),
+        "Sets": ("full", "venn_two, venn_three"),
+    },
+    "high": {
+        "Number systems": ("full", ""),
+        "Algebra": ("partial", "everything computable incl. factor_theorem and partial fractions; induction is "
+                               "checked for many n, a proof is reasoning"),
+        "Functions": ("full", ""), "Trigonometry": ("full", ""),
+        "Geometry": ("partial", "similarity checks and locus_equation; circle theorems and formal proof are reasoning"),
+        "Coordinate geometry": ("full", "lines, circles, conics, 3D; parametric_curve (implicit equation), polar_area"),
+        "Vectors and matrices": ("full", ""), "Counting and probability": ("full", ""), "Statistics": ("full", ""),
+        "Calculus": ("full", ""),
+        "Other": ("partial", "linear programming, logic, financial math, numerical methods; olympiad problem solving "
+                             "is reasoning"),
+    },
+    "university": {
+        "Proof and foundations": ("partial", "finite sets, relations and functions are checked; proof techniques are "
+                                             "reasoning"),
+        "Calculus": ("full", "theorems of Green, Stokes and Gauss are verified on given examples"),
+        "Linear algebra": ("full", "incl. jordan_form, SVD, spectral decomposition"),
+        "Differential equations": ("full", "ODEs and systems, series_solution_ode, Laplace transforms, standard PDEs, "
+                                           "sturm_liouville_eigenvalues (numeric)"),
+        "Real analysis": ("partial", "convergence tests, Riemann sums, metrics, epsilon-delta checks; proofs are "
+                                     "reasoning"),
+        "Complex analysis": ("full", ""),
+        "Abstract algebra": ("partial", "finite groups, ℤn, rings, finite fields, Galois groups, sylow_counts; general "
+                                        "module theory is reference only"),
+        "Discrete math": ("full", "combinatorics, generating functions, recurrences, graphs, Boolean algebra, "
+                                  "poset_analysis"),
+        "Probability": ("full", ""),
+        "Statistics": ("partial", "estimation, tests, regression, ANOVA, mann_whitney_u, wilcoxon_signed_rank, "
+                                  "kruskal_wallis; experimental design is planning, not calculation"),
+        "Numerical methods": ("full", ""),
+        "Number theory": ("full", "incl. quadratic_reciprocity"),
+        "Geometry and topology": ("partial", "homogeneous_coordinates, cross_ratio, curves and surfaces, "
+                                             "finite_topology; general non-Euclidean geometry is reference only"),
+        "Applied math": ("partial", "optimisation, operations research, game theory, tensors; modelling and history are "
+                                    "reference only"),
+    },
+    "masters": {
+        "Analysis": ("partial", "Lp norms, Fourier and other transforms, interval_measure, lebesgue_simple_integral; "
+                                "Sobolev spaces and distributions are reference only"),
+        "Algebra": ("partial", "lie_bracket, structure_constants; commutative and homological algebra and category "
+                               "theory are reference only"),
+        "Topology": ("partial", "simplicial_homology (Betti numbers), Euler characteristic; homotopy theory is "
+                                "reference only"),
+        "Geometry": ("partial", "curvature, Christoffel symbols, Ricci curvature of a metric; manifold theory is "
+                                "reference only"),
+        "Number theory": ("partial", "p_adic, elliptic_curve_points / add / multiply over F_p, prime counting; L-functions "
+                                     "and modular forms are reference only"),
+        "Probability": ("partial", "Brownian and geometric Brownian motion, Itô's lemma, Markov chains; martingale "
+                                   "theory is reference only"),
+        "Statistics": ("partial", "autocorrelation, ar_fit, kaplan_meier, treatment_effect, PCA; asymptotic theory is "
+                                  "reference only"),
+        "Applied math": ("partial", "calculus of variations, convex and nonlinear optimisation, numerical PDEs, "
+                                    "finite_element_1d; perturbation methods and optimal control are reference only"),
+        "Dynamics": ("partial", "fixed points, logistic map, Lyapunov exponents, phase plane; ergodic theory is "
+                                "reference only"),
+        "Logic and discrete math": ("partial", "SAT, Turing machines, automata, coding and information theory, "
+                                               "cryptography; model and proof theory are reference only"),
+        "Applications": ("partial", "Black-Scholes, Euler-Lagrange; mathematical biology and continuum mechanics are "
+                                    "reference only"),
+    },
+    "phd": {
+        "Probability": ("partial", "random_matrix_spectrum and percolation demonstrations; the rest is research"),
+        "Topology": ("partial", "persistent_homology_h0 demonstration; the rest is research"),
+    },
+}
+ML_SYLLABUS = ("Linear algebra, multivariable calculus, probability and statistics, optimisation, information theory, "
+               "graph theory (as used in AI/ML)",
+               "Activations, softmax, losses, attention, gradient checking, SGD/momentum/RMSProp/Adam, similarity, "
+               "covariance, scaling, PCA, logistic regression, k-means, classification metrics, ROC/AUC.")
+STAGE_TO_LEVEL = {"primary": "primary", "middle": "middle", "high": "high", "university": "university",
+                  "masters": "advanced", "phd": "phd"}
+
+
+def syllabus():
+    """
+    The syllabus lines, built from the study roadmap's maths groups and ROADMAP_COVERAGE.
+
+    Inputs:
+        None.
+
+    Returns:
+        list[tuple]: (level, stage, topic text, status, note) per roadmap group, plus the AI/ML line.
+    """
+    from toolbox.subjects import roadmap
+    rows = []
+    for stage in roadmap.subject("math")["stages"]:
+        marks = ROADMAP_COVERAGE.get(stage["stage"], {})
+        for group in stage["groups"]:
+            status, note = marks.get(group["name"], ("reference", "a research area - see the roadmap's resources")
+                                     if stage["stage"] == "phd" else ("reference", ""))
+            rows.append((STAGE_TO_LEVEL[stage["stage"]], stage["stage"],
+                         f"{group['name']}: {', '.join(group['topics'])}", status, note))
+    rows.append(("ml", "masters", ML_SYLLABUS[0], "full", ML_SYLLABUS[1]))
+    return rows
+
+
+def _same_level(level):
+    """
+    Treat the master's level the same whatever it is called ("masters" is used by the newer subjects).
+
+    Inputs:
+        level (str): A registry level.
+
+    Returns:
+        str: "advanced" for "masters", otherwise the level itself.
+    """
+    return "advanced" if level == "masters" else level
+
+
+def level_key(level):
+    """
+    A maths level from a level or a roadmap stage name ("masters" -> "advanced", "class 11" -> "high").
+
+    Inputs:
+        level (str | None): A level, stage or alias.
+
+    Returns:
+        str | None: A LEVELS key (None stays None).
+
+    Raises:
+        ToolboxError: For unknown names.
+    """
+    if level is None:
+        return None
+    if level in ("masters", "advanced"):              # maths files master's work under "advanced"
+        return "advanced"
+    if level in LEVELS:
+        return level
+    from toolbox.subjects import stage_key
+    stage = stage_key(level)
+    if stage:
+        return STAGE_TO_LEVEL[stage]
+    raise ToolboxError(f"Unknown level '{level}'. Choose from: {', '.join(LEVELS)} (or a stage such as 'masters').")
 
 
 def _signature(func):
@@ -153,7 +226,7 @@ def _entry(name, info):
             "inputs": _signature(info["function"]), "example": info["example"]}
 
 
-def list_operations(level=None, topic=None, search=None):
+def list_operations(level=None, topic=None, search=None, subject="math"):
     """
     List the calculator's operations, optionally filtered.
 
@@ -162,6 +235,7 @@ def list_operations(level=None, topic=None, search=None):
                              "university", "advanced" or "ml".
         topic (str | None):  Text that must appear in the topic, e.g. "interest".
         search (str | None): Text that must appear in the name or summary.
+        subject (str | None): "math" (default), "physics", "chemistry", "cs", or None for every subject.
 
     Returns:
         list[dict]: [{"name", "level", "topic", "summary", "inputs", "example"}, ...]
@@ -170,13 +244,14 @@ def list_operations(level=None, topic=None, search=None):
     Raises:
         ToolboxError: If the level is unknown.
     """
-    if level is not None and level not in LEVELS:
-        raise ToolboxError(f"Unknown level '{level}'. Choose from: {', '.join(LEVELS)}.")
+    level = level_key(level)
     topic_text = topic.lower() if isinstance(topic, str) else None
     search_text = search.lower() if isinstance(search, str) else None
     rows = []
     for name, info in REGISTRY.items():
-        if level and info["level"] != level:
+        if subject and info.get("subject", "math") != subject:
+            continue
+        if level and _same_level(info["level"]) != level:
             continue
         if topic_text and topic_text not in info["topic"].lower():
             continue
@@ -206,7 +281,7 @@ def _word_match(stem, words):
     return any(w == stem or (len(stem) >= 3 and w.startswith(stem)) for w in words)
 
 
-def find_operations(query, limit=8):
+def find_operations(query, limit=8, subject="math"):
     """
     Find the operations that best match a plain-English description.
 
@@ -216,6 +291,7 @@ def find_operations(query, limit=8):
     Inputs:
         query (str): e.g. "compound interest", "roman numerals", "area of trapezium".
         limit (int): Most results to return (1 to 50). Default 8.
+        subject (str | None): "math" (default), "physics", "chemistry", "cs", or None for every subject.
 
     Returns:
         list[dict]: Best matches first, each {"name", "level", "topic",
@@ -229,6 +305,8 @@ def find_operations(query, limit=8):
         raise ToolboxError("'limit' must be a whole number from 1 to 50.")
     scored = []
     for name, info in REGISTRY.items():
+        if subject and info.get("subject", "math") != subject:
+            continue
         name_words = name.lower().split("_")
         topic_words = re.findall(r"[a-z0-9]+", info["topic"].lower())
         summary_words = re.findall(r"[a-z0-9]+", info["summary"].lower())
@@ -331,17 +409,18 @@ def coverage(level=None):
     the calculator covers.
 
     Inputs:
-        level (str | None): Show only one level ("primary", "middle", "high",
-                            "university", "advanced", "ml"). Default: all.
+        level (str | None): Show only one level or roadmap stage ("primary", "middle", "high", "university",
+                            "advanced" / "masters", "phd", "ml", or "class 11", "uni" ...). Default: all.
 
     Returns:
-        dict: {"built_phase": 2, "operations_available": int,
-               "topics": [{"level", "topic", "status", "status_text",
-                           "phase", "available_now", "note"}, ...]}
+        dict: {"built_phase", "operations_available" (maths operations), "topics": [{"level", "stage", "topic",
+               "status", "status_text", "phase", "available_now", "note"}, ...], "counts": {status: n}}
     """
-    if level is not None and level not in LEVELS:
-        raise ToolboxError(f"Unknown level '{level}'. Choose from: {', '.join(LEVELS)}.")
-    topics = [{"level": lv, "topic": topic, "status": status, "status_text": STATUS_TEXT[status],
-               "phase": phase, "available_now": phase <= BUILT_PHASE, "note": note}
-              for lv, topic, status, phase, note in SYLLABUS if level is None or lv == level]
-    return {"built_phase": BUILT_PHASE, "operations_available": len(REGISTRY), "topics": topics}
+    level = level_key(level)
+    topics = [{"level": lv, "stage": stage, "topic": topic, "status": status, "status_text": STATUS_TEXT[status],
+               "phase": BUILT_PHASE, "available_now": True, "note": note}
+              for lv, stage, topic, status, note in syllabus() if level is None or lv == level]
+    counts = {key: sum(1 for t in topics if t["status"] == key) for key in STATUS_TEXT}
+    return {"built_phase": BUILT_PHASE, "operations_available": sum(1 for e in REGISTRY.values()
+                                                                    if e.get("subject", "math") == "math"),
+            "topics": topics, "counts": counts}

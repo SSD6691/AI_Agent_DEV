@@ -12,6 +12,8 @@ python-dotenv==1.2.4
 numpy==2.5.5
 scipy==1.18.1
 sympy==1.14.0
+periodictable==2.1.0         # chemistry: atomic weights, densities, isotopes (pure Python)
+pyparsing==3.3.4             # needed by periodictable
 tzdata==2026.6
 segno==1.6.6
 

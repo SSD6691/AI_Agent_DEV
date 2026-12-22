@@ -3,7 +3,7 @@
 Assistant 5 is a production-style AI agent written in Python. You can use it in a **terminal**
 (`assistant_5.py`) or as a **web app** (`app.py`, built with Streamlit) that other people can use.
 
-It answers questions with **real tools first**: a calculator, a maths library of 496 operations,
+It answers questions with **real tools first**: a calculator, a maths library of 537 operations, 268 physics, 126 chemistry and 139 computer-science calculators,
 a world clock, password and QR-code generators, dice, and tools it has **learned**. The AI model
 explains the results instead of guessing. It can also **read the files you give it** (PDF, Word,
 Excel, PowerPoint, images and about 180 other formats) and answer questions about them, with sources.
@@ -41,11 +41,12 @@ uploaded files and the **input / output / total tokens** of every AI call – an
 | ➗ **Readable maths** | LaTeX drawn properly on the web (`$$ M = \frac{275625}{525} $$`), plain Unicode in the terminal (`M = 275625/525 = 525`) |
 | 🎨 **Role looks** | 26 page looks (+ 20 hero looks and a Vedic dusk look) (colours, background, fonts) that follow the role, text-size control, all checked for WCAG contrast |
 | 🔗 **Sharing** | Public link (`share_app.py`), Streamlit Cloud + Neon, Google Colab, Databricks notebook and Databricks Apps ([SHARING.md](SHARING.md)) |
-| 🔒 **Privacy & safety** | ID numbers masked before cloud AI, file text treated as data, two-layer code sandbox, hashed passwords and codes, generated secrets never stored |
+| 🔒 **Privacy & safety** | ID numbers masked before cloud AI, file text treated as data, two-layer code sandbox, hashed passwords and codes, generated secrets never stored, a chemistry safety guardrail that refuses weapons, drugs and harm before any AI model is asked |
 | 📜 **Grammar** | 22 Indian languages × 5 levels (primary school to university) × 60 topics; a pack for every language (full Hindi and Sanskrit packs); exact Sanskrit sandhi, noun and verb forms, Hindi verb and noun tables and Tamil case and verb forms; alphabet charts for all 22; practice rounds; the Rishi AI tutor |
 | 🌏 **Languages & translation** | The **Anuvāda** page in a Vedic look (dawn and dusk, palm-leaf cards, ॐ-in-lotus emblem). | **Translate** between all 22 Indian languages of the Eighth Schedule, English, Russian, Chinese, Japanese, French and 23 more (any other language by name, best effort) – several languages at once, in parallel, with romanised lines and an optional quality check; automatic detection of the language of any text, conversion between scripts (Devanagari ↔ Tamil ↔ Ol Chiki ↔ Meetei Mayek ↔ Urdu ↔ IAST …), native digits, numbers in words (lakh/crore), Noto fonts for every script |
 | 📚 **Literature** | About 210 works of the 22 languages ([LITERATURE.md](LITERATURE.md)): cards with author, period, summary, awards and copyright status (unconfirmed titles marked, nothing invented); public-domain texts (Gita, Ramayana, Mahabharata, Gitanjali, Shakuntala …) searched with citations; *Ask the Rishi about this work*; a quiz |
-| ✅ **Tested** | 39 automated test suites (no network needed) on Python 3.15, plus live tests and a model benchmark |
+| 🎓 **Study roadmap** *(being built)* | Math, physics, chemistry and computer science from primary school to PhD ([ROADMAP.md](ROADMAP.md)): topics, free resources with live-checked links (plus 🌐 resources from the open internet), textbooks, checkpoints, prerequisites, an AI-agent shortcut; `/roadmap` and a chat tool |
+| ✅ **Tested** | 46 automated test suites (no network needed) on Python 3.15, plus live tests and a model benchmark |
 
 ---
 
@@ -84,6 +85,7 @@ uploaded files and the **input / output / total tokens** of every AI call – an
    - [3.28 The grammar course](#328-the-grammar-course)
    - [3.29 Literature: catalogue, free texts, citations](#329-literature-catalogue-free-texts-citations)
    - [3.30 Translation quality and the local model's training](#330-translation-quality-and-the-local-models-training)
+   - [3.31 The study roadmap](#331-the-study-roadmap)
 4. [Configuration](#4-configuration)
 5. [Security and privacy model](#5-security-and-privacy-model)
 6. [Testing](#6-testing)
@@ -214,6 +216,7 @@ In the web app, **"Ask about: All files / one file"** narrows the search to a si
 | `/grammar` | `/grammar sanskrit sandhi` | | `/alphabet` | `/alphabet tamil` |
 | `/sandhi` | `/sandhi deva+indra` | | `/decline` | `/decline sanskrit राम` · `/decline hindi लड़का` · `/decline tamil வீடு` |
 | `/conjugate` | `/conjugate sanskrit gam laṅ` · `/conjugate hindi पढ़ना` · `/conjugate tamil படி` | | `/rishi` 🤖 | `/rishi hindi past_tense when do I use ने?` |
+| `/roadmap` | `/roadmap physics high` · `/roadmap order` · `/roadmap agents` | | `/roadmap` (chat) | "which book for quantum mechanics?" |
 | `/books` | `/books tamil` · `/books search Partition` · `/books download all` | | `/book` | `/book Pather Panchali` |
 | `/ask-book` 🤖 | `/ask-book Bhagavad Gita :: what is karma yoga?` | | `/books passages` | `/books passages golden deer` |
 
@@ -447,6 +450,113 @@ needs sentence pairs (the notebook can add Samanantar pairs, CC0) to help transl
 In the app, the Modelfile's own instructions are replaced by the assistant's instructions for each chat, so
 level 1 helps mainly through its settings (and when you use `ollama run rishi-indic` directly).
 
+### 2.12 Study roadmap: math, physics, chemistry and computer science *(being built)*
+
+A study plan for **four subjects × six stages** - primary school, middle school, high school, university core,
+master's and PhD - with every stage's topics, free resources (with links), standard textbooks and the
+**checkpoint** that tells you when to move on. It also says **what to learn first** when subjects depend on each
+other, gives a **shortcut for building AI agents**, and explains **how to work at research level**. The full
+text is in **[ROADMAP.md](ROADMAP.md)**.
+
+| How | Example |
+|---|---|
+| Terminal / web chat | `/roadmap` (all subjects at a glance) · `/roadmap physics` · `/roadmap chemistry high` · `/roadmap physics class 11` · `/roadmap uni math` |
+| Cross-subject | `/roadmap order` (prerequisites) · `/roadmap agents` · `/roadmap research` |
+| Links | `/roadmap links` checks every resource link at once (about a minute; admins on the web) |
+| Chat | "Which book should I use for quantum mechanics?", "What should I learn after calculus?" - the AI uses the `study_roadmap` tool |
+
+**Resources.** The roadmap's own resources (MIT OpenCourseWare, David Tong's notes, the AIM free textbooks,
+LibreTexts, NCERT, NPTEL …) are joined by **free resources from the open internet**, marked 🌐 - for example
+3Blue1Brown, Paul's Online Math Notes, GeoGebra, HyperPhysics, OpenStax University Physics, Chemguide,
+PubChem, the NIST WebBook, VisuAlgo, CS50P, Dive into Deep Learning, LMFDB and SWAYAM / DIKSHA. Every link
+was checked live: 151 of 157 answer, 5 refuse automated checks (they work in a browser) and one course site was
+unreachable at the time of the check.
+
+**Calculators.** Each stage shows how many of the assistant's calculators cover it. All four subjects now have
+calculators for all six stages; a 🎓 Study page (with `/physics`, `/chemistry` and the other subject commands),
+practice rounds and progress tracking come in the next phases.
+
+**Computer-science calculators (all six stages).** 139 calculators in `toolbox/compsci`, each filed under one of
+the roadmap's computer-science groups of its own stage, and every group of every stage has at least one. They trace
+algorithms step by step rather than just giving answers, and none of them runs what you give it: Python code is
+only parsed (`ast`), formulas, HTML and grammars are read by small parsers, SQL runs in a private read-only
+in-memory SQLite database (writes, `PRAGMA`, `ATTACH`, extensions and runaway queries are refused), and regular
+expressions run on a Thompson NFA, so a pattern such as `(a+)+b` cannot hang it (it agrees with Python's `re`
+on random patterns, but finds the POSIX leftmost-longest match). The maths library's truth tables, automata,
+Turing machines, graph algorithms, Huffman, Hamming, CRC, RSA and Diffie-Hellman are not repeated.
+
+| Stage | Examples |
+|---|---|
+| Primary (5) | `computer_part`, `robot_instructions` (a floor robot on a grid), `pattern_rule`, `block_program` (Scratch/Logo loops: "repeat 4 [forward 50 right 90]" is a square), `password_check` |
+| Middle (9) | `storage_units` (why a 1 TB disk shows 931 GiB), `spreadsheet_formula` (SUM, AVERAGE, IF, ranges, a safe reader), `typing_speed`, `url_parts` (fake-link warnings), `source_check` (the CRAAP test), `binary_number`, `python_error` (error messages explained), `html_check`, `personal_data_check` |
+| High school (32) | data representation: `base_convert`, `binary_arithmetic` (carries, overflow), `twos_complement`, `floating_point` (0.1 = 0x3DCCCCCD), `character_encoding` (UTF-8 bytes), `image_file_size`, `sound_file_size`, `run_length_encoding`, `lzw_compress`; logic: `logic_circuit` (a full adder), `karnaugh_map`; programming: `python_code_check`, `recursion_trace`, `class_hierarchy` (the C3 method order); algorithms: `sorting_trace` (seven sorts), `search_trace`, `stack_queue`, `balanced_brackets`, `linked_list`, `big_o_growth`; `sql_query`; networks: `ip_address_info` (subnets), `transmission_time`, `css_specificity`, `http_status`; systems: `little_man_computer`, `cpu_performance` (Amdahl's law); AI: `knn_classify`, `perceptron_train` (AND yes, XOR no); society: `caesar_cipher` (cracked by frequency analysis), `vigenere_cipher`, `password_entropy` |
+| University (44) | data structures: `binary_search_tree`, `avl_tree` (rotations), `binary_heap`, `hash_table` (four collision methods), `union_find`, `trie`; algorithms: `master_theorem`, `edit_distance`, `longest_common_subsequence`, `coin_change`, `string_search` (KMP), `max_flow` (min cut), `dynamic_array_amortised`; theory: `regex_match`, `dfa_minimise`, `cyk_parse`, `complexity_class`; architecture: `cache_simulator`, `pipeline_hazards`; operating systems: `cpu_scheduling`, `page_replacement` (Belady's anomaly), `bankers_algorithm`, `address_translation`, `disk_scheduling`; networks: `tcp_congestion`, `internet_checksum`, `network_protocol`; databases: `functional_dependencies` (keys, 2NF/3NF/BCNF, 3NF synthesis); AI: `a_star_search`, `minimax` (alpha-beta), `information_gain` (ID3); and `struct_layout`, `expression_parser`, `first_follow_sets`, `cocomo_estimate`, `semantic_version`, `hash_digest`, `colour_convert` (WCAG contrast), `bresenham_line`, `iot_battery_life`, `vector_clocks`, `tf_idf_search`, `havel_hakimi`, `computing_history` |
+| Master's (30) | theory: `convex_hull`, `vertex_cover_approximation` (the 2-approximation against the optimum), `ski_rental`; machine learning: `mlp_train` (backpropagation learns XOR), `q_learning`, `naive_bayes_classify`; language: `bpe_tokenise` (GPT-style tokens), `transformer_size` (parameters, FLOPs, KV cache: GPT-2 small = 124M), `word_error_rate`; systems: `quorum_systems` (Raft, PBFT, R + W > N), `consistent_hashing`, `availability_nines`; architecture: `mesi_coherence`, `roofline_model`; networks: `fat_tree_topology`, `wireless_link_budget`, `sdn_flow_match`; verification: `type_inference` (Hindley-Milner), `lambda_reduce` (Church numerals); security: `laplace_mechanism` (differential privacy), `shamir_secret_sharing`, `k_anonymity`; data: `bloom_filter`, `pagerank`, `recommend_items`; graphics and HCI: `ray_trace_sphere`, `fitts_law`, `sus_score`; applied: `two_link_arm`, `sequence_alignment` (Needleman-Wunsch, Smith-Waterman) |
+| PhD (19) | small research demonstrations: `misra_gries`, `causal_adjustment` (Simpson's paradox), `fairness_metrics`, `llm_scaling_law` (Chinchilla), `rrt_planner`, `pass_at_k`, `prompt_injection_check` (overrides, exfiltration, hidden Unicode tag characters), `tail_at_scale`, `systolic_array`, `leo_satellite`, `synthesise_expression` (program synthesis from examples), `delta_debugging`, `schnorr_zero_knowledge`, `paillier_encryption` (adding encrypted numbers), `learned_index`, `vector_search` (exact and LSH), `midi_pitch`, `de_bruijn_assembly`, `dna_data_storage` |
+
+**Chemistry calculators (all six stages).** 126 calculators in `toolbox/chemistry`, each filed under one of the
+roadmap's chemistry groups of its own stage. The periodic table covers all 118 elements (atomic weights, densities and isotopes from the
+`periodictable` package; Pauling electronegativities; NIST ionisation energies; configurations with the 20
+aufbau exceptions). Formulas, equations and SMILES are read by small parsers that never run code.
+
+| Stage | Examples |
+|---|---|
+| Primary (5) | `material_properties`, `state_of_matter`, `will_it_dissolve` (35.9 g of salt per 100 mL), `classify_change`, `recycling_code` |
+| Middle (12) | `element_info`, `atom_particles`, `elements_in`, `balance_equation` ("Fe + O2 -> Fe2O3" → 4 Fe + 3 O₂ → 2 Fe₂O₃), `separation_method`, `ph_scale` (six indicators), `neutralisation`, `reactivity_series`, `fuel_energy`, `rf_value`; safety: `chemistry_safety_check`, `lab_safety` (GHS hazards, handling, first aid, mixtures never to make) |
+| High school (50) | quantities: `molar_mass`, `mole_conversions`, `empirical_formula`, `combustion_analysis`, `reaction_amounts`, `limiting_reagent`, `solution_concentration`, `dilution`; atoms: `electron_configuration` (Fe³⁺ = [Ar] 3d⁵), `periodic_trends`, `nuclear_decay`; bonding: `bond_type`, `vsepr_shape` (shape, angle, hybridisation, point group, polarity, intermolecular forces), `molecular_orbital_diagram` (why O₂ is paramagnetic), `crystal_field`; energy: `thermochemistry` (ΔH°, ΔS°, ΔG°, K from a table of standard values), `hess_law`, `gibbs_energy`; equilibrium: `equilibrium_ice`, `le_chatelier`, `ph_solution` (exact, also 10⁻⁸ M HCl), `buffer_ph`, `titration_curve`, `solubility_product`; redox: `balance_redox` (acid or base), `oxidation_numbers`, `cell_potential` (Daniell 1.10 V), `nernst_equation`, `electrolysis`; kinetics: `integrated_rate_law`, `rate_law_from_data`, `arrhenius`; organic: `homologous_series`, `alkane_isomers`, `degree_of_unsaturation`, `functional_group_test`; practical: `titration_result`, `beer_lambert`, `ion_test`, `atom_economy`, `water_hardness` |
+| University (21) | `smiles_formula` (aspirin CC(=O)Oc1ccccc1C(=O)O → C₉H₈O₄, functional groups), `huckel_pi_system`, `woodward_hoffmann`, `aromaticity`, `eighteen_electron_rule`, `antoine_vapour_pressure`, `clausius_clapeyron`, `amino_acid_info`, `peptide_properties` (pI), `dna_tools` (translation), `michaelis_menten`, `enzyme_kinetics_fit`, `polymer_molar_masses`, `calibration_curve` (LOD, LOQ), `chromatography_metrics`, `gravimetric_analysis`, `q_test`, `ir_absorption`, `nmr_chemical_shift`, `nmr_splitting`, `isotope_pattern` (Cl and Br patterns) |
+| Master's (25) | organic: `hammett_equation`, `enantiomeric_excess`, `kinetic_isotope_effect`; inorganic: `term_symbol` (d² → ³F₂), `effective_magnetic_moment`, `catalytic_turnover`, `wade_rules` (B₆H₆²⁻ closo, B₅H₉ nido); physical: `eyring_equation`, `eyring_fit`, `molecular_partition_function` (Sackur-Tetrode), `butler_volmer`, `marcus_theory`; computational: `hartree_fock_minimal` (STO-3G restricted Hartree-Fock, H₂ −1.1167 and HeH⁺ −2.8607 hartree as in Szabo and Ostlund), `lennard_jones`, `lj_molecular_dynamics` (velocity Verlet, periodic box); analytical: `exact_mass` (adducts), `mass_accuracy`, `unit_cell_d_spacing`; chemical biology: `pharmacokinetics`, `binding_free_energy`, `cheng_prusoff`; materials: `flory_huggins`, `nanoparticle_surface_atoms`; sustainability: `green_metrics`, `battery_capacity` (LiFePO₄ 170 mAh/g) |
+| PhD (13) | small research demonstrations, one per research group: `flow_reactor`, `energetic_span`, `metal_metal_bond` (Re₂Cl₈²⁻ quadruple bond), `cbs_extrapolation`, `pulse_time_bandwidth`, `host_guest_binding`, `radiotracer_decay`, `electrochemical_energy_conversion`, `living_polymerisation`, `bet_surface_area`, `microfluidic_flow`, `global_warming_potential` (IPCC AR6), `fuel_burnup` |
+
+Ions with a number before the sign: "Fe3+" is Fe³⁺ and "O2-" the oxide ion; common polyatomic ions typed run
+together (SO42-, PO43-) are understood; otherwise write the charge with ^ (I3^-).
+
+**Safety guardrail.** The assistant teaches chemistry; it does not help anyone make or use weapons or drugs.
+`toolbox/chemistry/safety.py` screens every chat message before any AI model is called
+(`assistant_5.get_ai_reply`): naming an explosive, a chemical-warfare or toxic agent or an illegal drug together
+with a word that asks to make, obtain, scale up or use it is refused - with no "safe context" exception, so
+"how do I make TATP safely?" is refused too - and so is a harming verb with a person as its object ("poison my
+neighbour", "spike her drink"). Factual and safety questions stay allowed: what sarin is, why TNT is unstable,
+treating cyanide poisoning, the Chemical Weapons Convention, a bomb calorimeter, a catalyst poison.
+
+**Physics calculators (all six stages).** 268 calculators in `toolbox/physics`, each filed under one of the
+roadmap's own topic groups and using CODATA 2022 constants (NIST, shipped with SciPy), IAU astronomical values,
+NASA planet data, AME2020 atomic masses and PDG 2024 particle data:
+
+| Stage | Examples |
+|---|---|
+| Primary (7) | `weight_on_planet`, `float_or_sink`, `shadow_length`, `moon_phase`, `day_length` (why seasons happen), `planet_data`, `electricity_cost` |
+| Middle (18) | `convert_quantity` (any units, °C/°F too), `density_mass_volume`, `liquid_pressure`, `moments_balance`, `simple_machine`, `ohms_law`, `resistor_network` ("100 + (220 \|\| 330)"), `resistor_colour_code`, `echo_distance`, `electromagnetic_spectrum` |
+| High school (112) | units: `unit_dimensions`, `check_dimensions` (catches v = u + a·s), `dimensional_analysis` (Rayleigh's method, Buckingham π); mechanics: `suvat`, `projectile`, `inclined_plane`, `collision_1d`, `moment_of_inertia`, `rolling_motion`, `orbit`, `kepler_third_law`; matter and heat: `continuity_bernoulli`, `stokes_terminal_velocity`, `calorimetry_mixture` (ice that melts, water that freezes), `heat_conduction`, `ideal_gas`, `thermodynamic_process`, `carnot_engine`; waves and optics: `pendulum_period` (exact, with large swings), `damped_driven_oscillator`, `doppler_sound`, `thin_lens`, `snells_law`, `double_slit`, `thin_film`; electricity: `circuit_solver` (Kirchhoff's laws by nodal analysis), `rc_circuit`, `magnetic_field`, `transformer`, `ac_circuit`; modern: `photoelectric_effect`, `hydrogen_transition`, `radioactive_decay`, `nuclear_reaction_energy` (U-235 fission: 173 MeV), `special_relativity`, `conservation_check` ("n -> p + e- + antinu_e"), `logic_gate`; astronomy and lab work: `parallax_distance`, `hubble_law`, `measurement_summary`, `weighted_linear_fit`, `parameter_sweep` |
+| University (59) | `equations_of_motion` and `hamiltonian_from_lagrangian` (from a Lagrangian), `poisson_bracket`, `normal_modes`, `central_force_orbit`, `lorentz_transform`, `invariant_mass`, `threshold_energy`, `field_from_potential`, `waveguide_modes`, `gaussian_beam`, `projectile_with_drag` (finds the best angle), `orbit_simulation` (Verlet), `particle_in_box`, `wavefunction_statistics` (Δx Δp), `schrodinger_1d` (any potential, numerically), `finite_square_well`, `barrier_tunnelling`, `spin_half_measurement`, `clebsch_gordan`, `partition_function`, `fermi_gas`, `planck_radiation`, `heat_capacity_models` (Einstein and Debye), `zeeman_effect`, `rotational_spectrum`, `bragg_diffraction`, `semiconductor_carriers`, `hall_effect`, `semi_empirical_mass`, `decay_chain` |
+
+Every result names its unit (for example `"range (m)": 40.77`); "give two, get the third" calculators
+(`ohms_law`, `ideal_gas`, `suvat` ...) solve for whatever is left out. `parameter_sweep` runs any calculator
+over a list of values in parallel threads ("range against launch angle").
+
+| Stage | Examples |
+|---|---|
+| Master's (50) | advanced QM: `density_matrix`, `coherent_state`, `rutherford_scattering`; QFT: `qed_running_coupling`, `qcd_running_coupling` (asymptotic freedom), `ee_to_mumu_cross_section`, `mandelstam_variables`, `electroweak_masses`; general relativity: `clock_rates_in_orbit` (GPS gains 38 μs a day), `light_deflection` (1.75″), `perihelion_precession` (Mercury's 43″), `gravitational_wave_binary`, `cosmological_distances` (ΛCDM, age 13.8 Gyr), `kerr_black_hole`; critical phenomena: `ising_2d_exact`, `critical_exponents`, `rg_ising_1d`; condensed matter: `bcs_gap`, `quantum_hall`, `ssh_chain` (edge states); quantum information: `quantum_circuit` (a state-vector simulator), `entanglement_entropy`, `chsh_inequality` (2√2), `grover_search`; astrophysics: `lane_emden`, `jeans_mass`, `eddington_luminosity`; `plasma_parameters`, `lawson_criterion`, `nuclear_shell_model` (magic numbers), `double_pendulum_chaos`, `spin_matrices`, `quantum_dot_energy` |
+| PhD demos (22) | `gauge_coupling_unification` (with and without supersymmetry), `neutrino_oscillation`, `hawking_evaporation`, `slow_roll_inflation` (against Planck 2018), `exoplanet_transit`, `ising_monte_carlo` (Metropolis; big runs on several processes; the specific heat peaks at Onsager's T_c), `hubbard_dimer`, `kitaev_chain` (Majorana modes), `surface_code_logical_error`, `bb84_key_rate`, `kuramoto_sync`, `vicsek_flocking`, `kolmogorov_scales`, `kdv_soliton`, `tokamak_parameters`, `worm_like_chain` (DNA), `climate_energy_balance`, `earthquake_energy`, `shockley_queisser` |
+
+The PhD demos compute real things, but they are windows into research fields, not research tools.
+
+**Maths, updated to the roadmap.** The maths library now follows the roadmap's topic groups stage by stage
+(537 operations, 41 of them new):
+
+| Stage | New calculators |
+|---|---|
+| Primary / middle | `estimate` (round, then add or multiply), `day_of_week`, `days_between_dates`, `is_leap_year`, `month_calendar`, `transform_points` (reflect, rotate, translate, enlarge), `tessellation_check`, `regular_tilings` (all 17 polygon combinations that fit round a point) |
+| High school | `factor_theorem`, `parametric_curve` (also finds the x-y equation, e.g. cos t, sin t → x² + y² − 1 = 0), `locus_equation` (perpendicular bisector, circle, Apollonius circle, parabola), `polar_area` |
+| University | `jordan_form`, `series_solution_ode`, `sturm_liouville_eigenvalues`, `poset_analysis` (Hasse diagram, lattice check), `mann_whitney_u`, `wilcoxon_signed_rank`, `kruskal_wallis`, `quadratic_reciprocity`, `homogeneous_coordinates`, `cross_ratio`, `finite_topology`, `sylow_counts` |
+| Master's | `p_adic`, `elliptic_curve_points` / `_add` / `_multiply` (over F_p, with the Hasse bound), `simplicial_homology` (Betti numbers), `lie_bracket`, `structure_constants`, `interval_measure`, `lebesgue_simple_integral`, `kaplan_meier`, `autocorrelation`, `ar_fit`, `treatment_effect`, `finite_element_1d` |
+| PhD (demos) | `random_matrix_spectrum` (Wigner semicircle), `percolation` (big runs spread over all CPU cores), `persistent_homology_h0` |
+
+`/math coverage` now lists the roadmap's own maths topic groups (67 of them: ✅ 29 fully computable,
+🟡 25 partly, 📖 13 reference only - mostly PhD research areas) and labels each with its stage;
+`/math coverage masters` or `/math coverage class 9` shows one stage. `/math list masters` lists that stage's
+operations.
+
 ---
 
 ## 3. Architecture
@@ -475,7 +585,7 @@ flowchart TB
     end
 
     subgraph TOOLBOX["toolbox package"]
-        CALC["calculator + maths library<br/>496 operations"]
+        CALC["calculator + maths library<br/>537 operations"]
         CLOCK["world_clock"]
         PW["password_generator<br/>PINs · passcodes · QR"]
         DICE["dice"]
@@ -535,7 +645,16 @@ AI_Agent_DEV/
 ├── SHARING.md                how to share the app (5 ways), e-mail and database setup
 ├── toolbox/                  reusable tools - every function returns data, never prints
 │   ├── calculator.py         quick maths + access to the maths library
-│   ├── maths/                496 operations: primary school → university → AI/ML (34 topic modules)
+│   ├── maths/                537 operations: primary school → PhD and AI/ML (38 topic modules)
+│   ├── physics/              268 physics calculators, primary school → PhD: constants, units, mechanics, heat,
+│   │                         waves, optics, electricity, modern, university, master's, PhD research demos
+│   ├── chemistry/            126 chemistry calculators, primary school → PhD: elements, formulas, equations,
+│   │                         school, physical, structure and bonding, organic and biochemistry, analytical,
+│   │                         master's, PhD research demos, and safety.py (the safety guardrail, lab safety)
+│   ├── compsci/              139 computer-science calculators, primary school → PhD: school, data representation
+│   │                         and logic, programming, algorithms, theory, systems, networks, data and AI, security
+│   │                         and society, master's, PhD research demos
+│   ├── science.py            shared helpers of the science subjects (decorator, rounding, solve-for-the-missing)
 │   ├── world_clock.py        time in cities, conversions
 │   ├── password_generator.py passwords, presets, PINs, complex/pattern passcodes, QR & Wi-Fi QR codes
 │   ├── dice.py               fair dice, probabilities
@@ -558,6 +677,8 @@ AI_Agent_DEV/
 │   ├── personas.py           20 superheroes (persona, colours, fonts, motto) + 5 extra everyday roles
 │   ├── hero_themes.py        hero looks: original emblems, logos, background patterns, tab icons, header
 │   ├── chat_export.py        download a chat: DOCX, PDF, XLSX, PPTX, HTML, MD, TXT, CSV, JSON, PNG, JPEG
+│   ├── subjects/             the study roadmap (§3.31): subjects, stages, aliases
+│   │   └── roadmap/          math.py, physics.py, chemistry.py, cs.py, common.py - topics, resources, checkpoints
 │   ├── text_render.py        every script in downloads: HarfBuzz-shaped PDFs, resvg-drawn lines in pictures
 │   ├── translator.py         the translation engine: pieces × targets in parallel, engines auto / ai / indictrans
 │   ├── indic_knowledge.py    retrieval: grammar topics, catalogue cards and passages for the local model
@@ -588,7 +709,8 @@ AI_Agent_DEV/
 │   ├── model_policy.py       who may use which model, starting model, admin model settings
 │   ├── ollama_manager.py     the local Ollama server: start it, list, plan and download models (progress, resume)
 │   └── errors.py             ToolboxError
-├── tests/                    30 offline test suites + run_all.py; live/ tests use the real AI + the model benchmark
+├── tests/                    46 offline test suites + run_all.py; live/ tests use the real AI + the model benchmark
+├── ROADMAP.md                the study roadmap: 4 subjects × 6 stages (generated from toolbox/subjects)
 ├── LITERATURE.md             the literature catalogue (generated from toolbox/literature)
 ├── training/build_dataset.py  fine-tuning data (grammar, literature, sentence pairs) → training/out/ (not committed)
 ├── notebooks/train_rishi_on_colab.ipynb  QLoRA fine-tuning on Colab, GGUF export
@@ -1595,6 +1717,39 @@ flowchart LR
   Duplicates are removed, each language and source is capped, and a hash decides the evaluation split, so it
   never changes between runs. The benchmark sentences and test sets (FLORES-200, IN22) are never used.
 
+### 3.31 The study roadmap
+
+```mermaid
+flowchart LR
+    DATA["toolbox/subjects/roadmap/<br/>math.py · physics.py · chemistry.py · cs.py<br/>(loaded in parallel threads)"] --> API["roadmap API<br/>subject · stage_view · summary<br/>validate · check_links"]
+    COMMON["common.py<br/>overview · prerequisites<br/>AI-agent shortcut · research advice"] --> API
+    REG["shared operation registry<br/>toolbox/maths/_core.py<br/>(subject field: math / physics / chemistry / cs)"] -->|"calculators per stage<br/>(advanced → master's)"| API
+    API --> MD["ROADMAP.md<br/>(generated, test-checked)"]
+    API --> CMD["/roadmap · study_roadmap tool"]
+    API --> LINKS["check_links()<br/>16 threads · robots ≠ broken"]
+```
+
+- **Data as text.** Each stage is written almost exactly like the original roadmap - `"Group: topic, topic"`
+  lines - and turned into data by `_build.py`. Resources are `link()` (from the roadmap) or `web()` (added from
+  the open internet, always with a note saying what it is good for). `validate()` checks the order of the stages,
+  that every stage has groups, a checkpoint and well-formed links, and that every web resource has a note.
+- **One registry for every subject.** The maths library's registry now records a `subject` for each operation
+  (`math` by default) and knows the `masters` and `phd` levels; its older `advanced` level is shown as the
+  master's stage. The physics calculators (`toolbox/physics`) register in the same place with subject
+  `physics`, the chemistry calculators (`toolbox/chemistry`) with subject `chemistry` and the computer-science
+  calculators (`toolbox/compsci`) with subject `cs`, so listing, searching, help and coverage work for every
+  subject: `catalog.list_operations(subject="physics")`, `catalog.find_operations("balance equation",
+  subject="chemistry")`, `catalog.find_operations("subnet", subject="cs")`.
+- **Science building blocks.** `toolbox/science.py` gives every science calculator the same habits (each subject's
+  `_base.py` adds its decorator): results rounded to 10
+  significant figures (not fixed decimals - physics numbers run from 10⁻³¹ to 10³⁰), unit names in the result
+  keys, and `solve_missing()` for "give any two, get the third" relations (SymPy solves for the unknown and drops
+  unphysical roots). `physics/units.py` reads units with its own small parser (no `eval`): SI prefixes, powers,
+  superscripts, "J/kg K" read as J/(kg·K), and dimensions as powers of M L T I Θ N J.
+- **Link checks in parallel.** `check_links()` tries HEAD, then GET, at 16 links at a time; sites that refuse
+  robots (401, 403, 429) are reported separately from broken links; a failed secure connection (Windows Python
+  sometimes lacks a certificate) is retried once without certificate checks, only to see that the page exists.
+
 ## 4. Configuration
 
 Settings are read from `.env`, the environment, and, for the web app, `.streamlit/secrets.toml`,
@@ -1686,7 +1841,7 @@ platform.openai.com, delete the old one, and update `.env`.
 
 ```bash
 pip install -r requirements-dev.txt
-python tests/run_all.py                 # all 39 suites, about 4 minutes, no network or AI needed
+python tests/run_all.py                 # all 46 suites, about 4 minutes, no network or AI needed
 python tests/run_all.py app avatar      # only suites whose names contain these words
 ```
 
@@ -1724,6 +1879,13 @@ python tests/run_all.py app avatar      # only suites whose names contain these 
 | `test_grammar_data` | skeleton (5 × 12), every pack valid, coverage, romanised examples, alphabet charts of all 22 languages, practice and answer checking, the Rishi tutor prompt, `/grammar` `/alphabet` `/sandhi` `/decline` `/conjugate` `/rishi`, the two chat tools, the Grammar / Alphabet / Practice tabs (incl. the Tamil forms panel), the four Dravidian packs |
 | `test_translate_page` | Vedic dawn/dusk contrast, patterns, emblem, diya, mottos, the Rishi (avatar, role, persona, emblem), fonts and RTL, the Anuvāda page (look, header, translating into two languages, cards, copy, downloads, history, dusk, swap ⇄, errors, no AI) and the script converter |
 | `test_translator` | targets, protection of private text, splitting, the prompt, JSON repair, wrong-script retry, failures that stay small, parallel jobs in order, romanisation, quality check, AI tie-breaker, local-model warnings |
+| `test_chemistry` | 245 checks of the chemistry calculators against hand-worked textbook values: element data and configurations (Cr, Cu, Pt, Fe³⁺), the formula reader (hydrates, brackets, Fe3+ vs NH4+ vs SO42-), molar masses and empirical formulas, balancing (KMnO₄ + HCl, redox in acid and base, electrons transferred), limiting reagents, oxidation numbers, school chemistry, thermochemistry and Hess's law, ICE tables, pH and titration curves, Ksp, cells and electrolysis, rate laws, VSEPR shapes and point groups, MO bond orders, crystal field, the 18-electron rule, Hückel, SMILES (aspirin, caffeine), peptides, DNA, enzyme kinetics, calibration, isotope patterns, registry rules |
+| `test_compsci` | 235 checks of the computer-science calculators against textbook and published values: turtle shapes, the spreadsheet reader, 1 TB = 931 GiB, two's complement, IEEE 754 (0.1f = 0x3DCCCCCD), UTF-8, LZW's TOBEORNOT codes, a full adder, Karnaugh maps, code checks that never run the code, the C3 order, struct padding, shunting-yard, FIRST/FOLLOW, the SemVer chain, every sort against `sorted()`, AVL rotations, Weiss's hashing figures, the master theorem, KMP, CLRS max flow 23, the regex engine against Python's `re` on random and "evil" patterns, DFA minimisation, CYK, Silberschatz's scheduling, paging, banker's and disk examples, caches, pipeline stalls, subnets, CSS specificity, RFC 1071, SQL (and every write refused), normal forms, A* vs Dijkstra, alpha-beta, ID3 on the tennis data, SHA-256 and HMAC test vectors, WCAG contrast, Bresenham; registry rules (each topic a roadmap group of its own stage, every stage 1-4 group covered, every example runs) |
+| `test_compsci_advanced` | 84 checks of master's and PhD computer science: convex hulls, vertex cover's ratio 2, ski rental, a network learning XOR, Q-learning, Sennrich's BPE merges in order, GPT-2 small's 124M parameters, WER, Raft/PBFT quorums, consistent hashing, MESI states, the roofline, fat trees, path loss, SDN priority, Hindley-Milner types and errors, Church arithmetic, normal order, capture-avoiding substitution, the Laplace mechanism, Shamir sharing, k-anonymity, Bloom sizing, PageRank, ray tracing, Fitts, SUS, inverse kinematics, Wikipedia's alignment examples; Simpson's paradox in the kidney-stone data, Chinchilla, RRT, pass@k, prompt injection (also hidden tag characters), the tail at scale, systolic arrays, LEO vs GEO, program synthesis, ddmin, Schnorr and Paillier, learned indexes, LSH, MIDI, de Bruijn assembly, DNA storage; registry rules (every group of every stage covered, every example runs) |
+| `test_chemistry_advanced` | 74 checks of master's and PhD chemistry and the safety guardrail: Hammett, ee, isotope effects, term symbols (d² ³F₂ ... f⁷ ⁸S₇/₂), Wade's rules (closo, nido, arachno), Eyring, Sackur-Tetrode, Butler-Volmer, Marcus, STO-3G Hartree-Fock (H₂ −1.1167, HeH⁺ −2.8607 hartree), Lennard-Jones MD, exact mass, d spacings, pharmacokinetics, Flory-Huggins, battery capacity, the 13 PhD demos (quadruple bond, CBS, BET, GWP ...); refusals (also "safely", intent to harm) versus allowed factual and safety questions (bomb calorimeter, catalyst poison, "in order to"), `get_ai_reply` refusing without calling the model; registry rules (each topic a roadmap group of its own stage, every group covered, every example runs) |
+| `test_physics` | 369 checks of the physics calculators against hand-worked textbook values: CODATA constants, unit conversion and dimensions (Rayleigh's method), every school topic (suvat, projectiles, collisions, orbits, calorimetry with freezing water, lenses, Snell's law, Kirchhoff circuits, photoelectric effect, H-alpha, fission and fusion Q values, conservation laws) and the university core (Lagrangians, normal modes, relativity, waveguides, numerical Schrödinger, tunnelling, Clebsch-Gordan, Fermi gas, Debye, Bragg, semiconductors), master's (GR tests, QFT couplings, quantum circuits, CHSH, Grover, Lane-Emden, shell model, chaos) and PhD demos (unification, Ising Monte Carlo on the process pool, Majorana modes, Kuramoto, climate, Shockley-Queisser), bad input, registry rules (each topic a roadmap group of its own stage, whole-sentence summaries), parameter_sweep in threads |
+| `test_maths_roadmap` | every new maths operation against hand-worked textbook values (dates, tilings, the unit circle from cos t / sin t, Jordan blocks, Sturm-Liouville n², rank tests, reciprocity, 100 points on an elliptic curve, Betti numbers, sl(2), Kaplan-Meier, FEM), percolation with the process pool, clear errors for bad input, stage names as levels, coverage from the roadmap, `/math coverage`, ROADMAP.md in sync |
+| `test_roadmap` | subject and stage aliases, the data (4 × 6 stages, groups, checkpoints, roadmap and 🌐 web resources with notes, prerequisites, AI-agent shortcut, research advice), the registry's subject field and level mapping, link checks with a stand-in network, ROADMAP.md in sync and free of personal details, `/roadmap`, the `study_roadmap` tool, the web chat |
 | `test_scripts_and_schema3` | which texts need shaping, fonts per script, the PDF font per line, right-to-left lines, resvg line pictures (regular / bold), PDFs embedding only the needed fonts with Hindi copyable, pictures drawing shaped lines, CJK without fonts, `/languages fonts`, the schema 3 upgrade of an older database, translations and literature questions (recorded, listed, statistics), preferred languages, the engine's recording, the page remembering languages, Admin → Languages |
 | `test_model_training` | the Modelfile, `ollama create` with a stand-in (success, failure, timeout, no Ollama), GGUF checks and import, the keep-only-if-better decision, the dataset (sources, both directions, duplicates, caps, stable eval split, no benchmark sentences, licences), retrieval (named languages, cards, modes) reaching the local model's request, the Colab notebook's code, `/train`, admin-only on the web |
 | `test_indictrans` | IndicTrans2 with a stand-in model: codes and directions, sentence splitting, tags and script unification, writing back into the target script, batching in order, downloads (ok, skipped, refused access), engine plans (cloud, no OpenAI, forced local, via English), offline translation without AI, badges, chrF, LANGUAGES.md in sync, `/engines`, `--offline`, Admin → Translation engines, the engine switch |
@@ -1896,6 +2058,7 @@ client from the Google Cloud console with `https://<your-app>/oauth2callback` as
 | 9 | **model choice** | 40-model catalogue with official prices, every OpenAI model callable (reasoning setting, Responses API, self-repair), web picker and `/model`, automatic Ollama downloads, admin model settings, benchmark |
 | 10 | **heroes & downloads** | 20 DC and Marvel superhero roles with their own page looks (colours, patterns, fonts, emblems, logo, tab icon, motto), 5 extra everyday roles, grouped role picker, chat downloads in 11 formats from the web, History and the terminal |
 | 11 | **languages** | Phase 1: 22 Indian + 29 world and neighbouring languages, automatic detection, script conversion (incl. Ol Chiki, Meetei Mayek, Urdu), native digits and numbers in words, bundled Noto fonts. Phase 2: the translation engine (parallel pieces and targets, private text protected, right-script checks, quality check), `/translate`, `/detect`, `/translit`, `/numwords`, `--translate`, four chat tools. Phase 3: the Vedic dawn/dusk looks, the Rishi avatar and role, the 🪔 Anuvāda page (translate, script converter). Phase 4: the grammar course (5 levels × 60 topics), Hindi and Sanskrit packs, packs for the other 13 Indo-Aryan languages, Tamil, Telugu, Kannada and Malayalam packs, Bodo, Manipuri and Santali packs (all 22 languages covered), exact Sanskrit, Hindi and Tamil tools, alphabets of all 22 languages, practice, the Rishi tutor. Phase 5: the literature catalogue (about 210 cards, nothing invented, copyright by code), free public-domain texts with citations, `/books` `/book` `/ask-book`, two chat tools, the 📚 Literature tab, Admin → Literature, LITERATURE.md. Phase 6: engines auto / ai / indictrans (optional offline IndicTrans2 with script unification and batching), the translation benchmark (chrF by back-translation, script and language checks, badges, LANGUAGES.md), Admin → Translation engines. Phase 7: `rishi-indic` (Modelfile), retrieval of grammar / literature for the local model, the fine-tuning dataset and Colab notebook, GGUF import, keep-only-if-better, `/train`. Phase 8: every script in PDF and picture downloads (HarfBuzz, resvg), `/languages fonts`, database schema 3 (translations, literature questions, preferred languages), Admin → Languages |
+| 12 | **study roadmap** *(in progress)* | Phase 1: math, physics, chemistry and computer science × 6 stages (primary school to PhD) from the study roadmap plus 🌐 free resources from the open internet, live link checks, prerequisites, the AI-agent shortcut, research advice, ROADMAP.md, `/roadmap`, the `study_roadmap` chat tool, a `subject` field in the shared calculator registry. Phase 2: the maths update - 41 new operations (537 in all) following the roadmap's topic groups from primary school to PhD, coverage by stage. Phase 3: 196 physics calculators for stages 1-4 (primary school to the university core) with CODATA 2022 constants, unit conversion and dimensional analysis. Phase 4: master's and PhD physics (72 more, 268 in all), including a quantum-circuit simulator, ΛCDM distances and an Ising Monte Carlo on several processes. Phase 5: 86 chemistry calculators for stages 1-4 - the periodic table, a formula and SMILES reader, an equation balancer (also redox in acid or base), thermochemistry, equilibrium, pH, electrochemistry, VSEPR, MO and crystal-field theory, biochemistry and analytical chemistry. Phase 6: master's and PhD chemistry (40 more, 126 in all) - term symbols, Wade's rules, Eyring and Marcus theory, STO-3G Hartree-Fock for H₂ and HeH⁺, Lennard-Jones molecular dynamics, pharmacokinetics, battery capacity and 13 PhD research demos - plus the chemistry safety guardrail, which refuses requests to make or use weapons or drugs, or to hurt someone, before any AI model is called. Phase 7: 90 computer-science calculators for stages 1-4 - from a floor robot and a safe spreadsheet-formula reader to IEEE 754, Karnaugh maps, a Thompson-NFA regex engine, SQL in a read-only sandbox, AVL trees, max flow, CPU scheduling, paging, caches, pipeline hazards, TCP congestion control, normal forms, A* and alpha-beta - every one tracing its working, and none running user input as code. Phase 8: master's and PhD computer science (49 more, 139 in all) - Hindley-Milner type inference, the lambda calculus, BPE and transformer sizing, Q-learning, MESI, quorums and consistent hashing, differential privacy and secret sharing, PageRank, ray tracing, sequence alignment, and 19 PhD demos from Chinchilla scaling laws and pass@k to prompt-injection screening, zero-knowledge proofs and homomorphic encryption; every group of all six computer-science stages now has calculators. Next: the 🎓 Study page |
 
 Every earlier feature lives on in `assistant_5.py`: `--ask` (hello_ai), `memory off` (assistant),
 memory (assistant_2), roles (assistant_3) and all tools and commands (assistant_4).

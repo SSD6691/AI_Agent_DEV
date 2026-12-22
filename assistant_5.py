@@ -40,6 +40,9 @@ The file is organised in parts:
             learning new tools, the chat loop, start options and main()
 
 How a message is answered:
+0. SAFETY: the chemistry guardrail (toolbox/chemistry/safety.py) screens every chat
+   message first; a request to make, obtain or use weapons or illegal drugs, or to
+   hurt someone, is refused at once and no AI model is called.
 1. At start-up Input_Files is indexed (new/changed files are picked up later).
 2. The assistant picks the TOOL GROUPS a message needs (maths, time, passwords,
    dice, files) from its words and sends only those tools: small local models
@@ -142,6 +145,9 @@ try:
     from toolbox.languages import grammar
     from toolbox.languages.grammar import alphabet as grammar_alphabet, dravidian_tools, hindi_tools, sanskrit_tools
     from toolbox import indic_knowledge, indictrans, literature, model_training
+    from toolbox import subjects as subjects_registry
+    from toolbox.subjects import roadmap
+    from toolbox.chemistry import safety as chemistry_safety
     from toolbox.literature import texts as literature_texts
     TOOLBOX_IMPORT_ERROR = None
 except ImportError as import_error:   # toolbox folder or one of its libraries missing
@@ -1353,15 +1359,15 @@ def _math_overview():
     for op in operations:
         counts[op["level"]] = counts.get(op["level"], 0) + 1
     names = {"general": "General", "primary": "Primary school", "middle": "Middle school",
-             "high": "High school", "university": "University", "advanced": "Advanced / graduate",
-             "ml": "AI / machine learning"}
+             "high": "High school", "university": "University", "advanced": "Master's / graduate",
+             "ml": "AI / machine learning", "phd": "PhD (research demos)"}
     lines = [f"📐 Maths library: {len(operations)} operations"]
     lines += [f"   {names.get(level, level):<22} {count:>4}   (/math list {level})" for level, count in counts.items()]
     lines += ["", "   /math find <words>          search, e.g. /math find compound interest",
               "   /math help <operation>      inputs and outputs of one operation",
               "   /math <operation> <inputs>  run it, e.g. /math to_roman 1994",
-              "   /math list <level|topic>    list operations, e.g. /math list interest",
-              "   /math coverage              the whole syllabus and what is covered"]
+              "   /math list <stage|topic>    list operations, e.g. /math list masters, /math list interest",
+              "   /math coverage [stage]      the roadmap's maths topics and what is covered"]
     return "\n".join(lines)
 
 
@@ -1393,8 +1399,14 @@ def cmd_math(parts):
     rest = " ".join(parts[1:]).strip()
 
     if word == "list":
-        level = rest.lower()
-        if level in ("general", "primary", "middle", "high", "university", "advanced", "ml"):
+        # A level or a stage name or alias ("masters", "class 9", "uni", "phd") lists that stage; anything
+        # else is read as a topic or a search word.
+        try:
+            from toolbox.maths import catalog as maths_catalog
+            level = maths_catalog.level_key(rest)
+        except ToolboxError:
+            level = None
+        if level:
             rows = calculator.list_operations(level=level)
         else:
             rows = calculator.list_operations(topic=rest) or calculator.list_operations(search=rest)
@@ -1432,10 +1444,14 @@ def cmd_math(parts):
 
     if word == "coverage":
         data = calculator.coverage(rest.lower() or None)
-        lines = [f"📐 Syllabus coverage ({data['operations_available']} operations):"]
+        counts = data.get("counts", {})
+        lines = [f"📐 Syllabus coverage ({data['operations_available']} operations; the study roadmap's groups - "
+                 f"✅ {counts.get('full', 0)} · 🟡 {counts.get('partial', 0)} · 📖 {counts.get('reference', 0)}):"]
         for topic in data["topics"]:
-            lines.append(f"   [{topic['level']}] {topic['status_text'][:1]} {topic['topic']}")
-        lines.append("   ✅ fully computable   🟡 the computable parts   📖 reference only")
+            label = "ai/ml" if topic["level"] == "ml" else topic.get("stage") or topic["level"]
+            lines.append(f"   [{label}] {topic['status_text'][:1]} {topic['topic']}")
+        lines.append("   ✅ fully computable   🟡 the computable parts   📖 reference only   "
+                     "(/math coverage masters · /roadmap math high for resources)")
         return "\n".join(lines)
 
     operation = parts[0]
@@ -2720,6 +2736,8 @@ def describe_tool_use(name, args, result):
     """
     if name in LANGUAGE_TOOLS and "error" not in result:
         return _describe_language_tool(name, args, result)
+    if name in STUDY_TOOLS and "error" not in result:
+        return f"   [🎓 study: {name} → {result.get('title', '')}]"
     if name.startswith(LEARNED_PREFIX):
         outcome = f"error: {result['error']}" if "error" in result else _shorten(
             {key: value for key, value in result.items() if key != "tool"})
@@ -2805,6 +2823,10 @@ def get_ai_reply(client, model, history, role, user_text):
     Get the AI's answer to the newest user message: choose tool groups, add file
     passages when relevant, run any tools the AI asks for, and return its answer.
 
+    First the chemistry safety guardrail (toolbox/chemistry/safety.py screen()) looks at
+    the message: a request to make, obtain or use weapons or illegal drugs, or to hurt
+    someone, gets the refusal straight back and no AI model is called at all.
+
     The passages are added to the request only; the remembered user message
     stays as typed (passages are searched again for follow-up questions).
 
@@ -2828,6 +2850,13 @@ def get_ai_reply(client, model, history, role, user_text):
     if recorder is not None:                         # database: the user's message + usage context
         record_safely(recorder.user_message, user_text)
         set_chain_context(client, recorder.chain_context("chat"))
+    refusal = chemistry_safety.screen(user_text)     # safety guardrail: weapons, drugs, harm - before any model
+    if refusal:
+        STATE["last_groups"] = []
+        STATE["last_used_tools"] = False
+        if recorder is not None:
+            record_safely(recorder.assistant_message, refusal, False, round(time.time() - started, 2))
+        return refusal
     groups = select_tool_groups(user_text)
     STATE["last_groups"] = groups
     STATE["last_used_tools"] = False
@@ -4803,10 +4832,127 @@ def _describe_language_tool(name, args, result):
     return f"   [🌏 languages: {name} → {outcome}]"
 
 
+# ---------------------------------------------------------------------------
+# Study roadmap: /roadmap and the study_roadmap chat tool (toolbox/subjects/roadmap)
+# ---------------------------------------------------------------------------
+ROADMAP_USAGE = ("Usage: /roadmap                       every subject and stage at a glance\n"
+                 "       /roadmap physics               one subject's six stages\n"
+                 "       /roadmap physics high          one stage: topics, resources, checkpoint (also 'class 11', "
+                 "'uni', 'grad', 'phd')\n"
+                 "       /roadmap order                 what to learn first when subjects depend on each other\n"
+                 "       /roadmap agents                the shortcut for building AI agents\n"
+                 "       /roadmap research              how to work at research level\n"
+                 "       /roadmap links                 check every resource link (takes about a minute)")
+
+
+def cmd_roadmap(rest):
+    """
+    /roadmap ... - the study roadmap for math, physics, chemistry and computer science (primary school to PhD).
+
+    Inputs:
+        rest (str): What follows /roadmap (see ROADMAP_USAGE); subject and stage may come in either order.
+
+    Returns:
+        str: The text.
+
+    Raises:
+        CommandError: For words that are neither a subject, a stage nor a known part.
+        ToolboxError: When the roadmap data cannot be loaded.
+    """
+    words = rest.lower().split()
+    if not words:
+        return roadmap.format_overview()
+    part = words[0]
+    if part in ("order", "prerequisites", "dependencies", "first"):
+        return roadmap.format_dependencies()
+    if part in ("agents", "agent", "ai-agents"):
+        return roadmap.format_agents()
+    if part in ("research", "phd-advice"):
+        return roadmap.format_research()
+    if part == "links":
+        rows = roadmap.check_links()
+        bad = [r for r in rows if r["state"] != "ok"]
+        lines = [f"Checked {len(rows)} links: {len(rows) - len(bad)} work, "
+                 f"{sum(r['state'] == 'blocks robots' for r in bad)} block automated checks, "
+                 f"{sum(r['state'] == 'broken' for r in bad)} did not answer."]
+        lines += [f"  {r['state']:<14} {r['status']!s:<10} {r['url']}" for r in bad]
+        return "\n".join(lines)
+    text = " ".join(words)
+    subject_word, stage_word = None, None
+    for cut in range(1, len(words)):                  # "computer science high", "physics class 11", "high physics"
+        first, second = " ".join(words[:cut]), " ".join(words[cut:])
+        if subjects_registry.subject_key(first) and subjects_registry.stage_key(second):
+            subject_word, stage_word = first, second
+        elif subjects_registry.stage_key(first) and subjects_registry.subject_key(second):
+            subject_word, stage_word = second, first
+    if subject_word:
+        return roadmap.format_stage(subject_word, stage_word)
+    if subjects_registry.subject_key(text):
+        data = roadmap.subject(text)
+        lines = [f"{data['icon']} {data['name']} - {data['intro']}", ""]
+        for stage in data["stages"]:
+            view = roadmap.stage_view(data["key"], stage["stage"])
+            lines.append(f"  {view['position']}. {view['stage_name']:<16} {view['overview']}  "
+                         f"({len(view['groups'])} groups, {len(view['calculators'])} calculators)")
+        return "\n".join(lines + ["", f"One stage: /roadmap {data['key']} high"])
+    raise CommandError(ROADMAP_USAGE)
+
+
+def tool_study_roadmap(subject=None, stage=None, part=None):
+    """
+    Chat tool: the study roadmap - what to learn at a stage, the resources, the checkpoint, prerequisites.
+
+    Inputs:
+        subject (str | None): math, physics, chemistry or cs (None with no stage = the overview).
+        stage (str | None):   primary, middle, high, university, masters or phd (also "class 10", "uni").
+        part (str | None):    "order" (prerequisites), "agents" (AI-agent shortcut) or "research".
+
+    Returns:
+        dict: {"title", "text"} - the roadmap text to base the answer on.
+    """
+    if part in ("order", "agents", "research"):
+        text = {"order": roadmap.format_dependencies, "agents": roadmap.format_agents,
+                "research": roadmap.format_research}[part]()
+        return {"title": part, "text": text}
+    if subject and stage:
+        return {"title": f"{subject} {stage}", "text": roadmap.format_stage(subject, stage)}
+    if subject:
+        return {"title": subject, "text": cmd_roadmap(subject)}
+    return {"title": "overview", "text": roadmap.format_overview()}
+
+
+STUDY_TOOLS = {
+    "study_roadmap": {
+        "category": "study", "function": tool_study_roadmap,
+        "description": "The study roadmap for mathematics, physics, chemistry and computer science from primary "
+                       "school to PhD: the topics of each stage, free resources with links, standard textbooks, the "
+                       "checkpoint for moving on, what to learn first, the shortcut for building AI agents, and how "
+                       "to work at research level. Use it for 'what should I study / which book / what next'.",
+        "parameters": _schema({
+            "subject": {"type": "string", "enum": ["math", "physics", "chemistry", "cs"]},
+            "stage": {"type": "string", "description": "primary, middle, high, university, masters or phd"},
+            "part": {"type": "string", "enum": ["order", "agents", "research"]},
+        }),
+    },
+}
+TOOLS.update(STUDY_TOOLS)
+TOOL_GROUPS["study"] = list(STUDY_TOOLS)
+CATEGORY_ICONS["study"] = "🎓"
+GROUP_INSTRUCTIONS["study"] = (
+    "Study tool: study_roadmap gives the roadmap for math, physics, chemistry and computer science (primary school "
+    "to PhD) - base study advice, book and course suggestions on it and give its links.")
+TOOL_GROUP_PATTERNS["study"] = re.compile(
+    r"roadmap|syllabus|curriculum|study plan|what (?:should|do|can) i (?:learn|study|read)|which (?:book|course|"
+    r"textbook)|textbooks? for|resources? (?:for|to learn)|learn (?:math|maths|physics|chemistry|computer science|"
+    r"programming)|prerequisite|before (?:learning|studying)|phd in|master'?s in|qualifying exam|how to become a "
+    r"(?:physicist|chemist|mathematician|researcher)|build(?:ing)? ai agents", re.IGNORECASE)
+
+
 RAW_COMMANDS = {"/calc": cmd_calc, "/strength": cmd_strength, "/qr": cmd_qr, "/detect": cmd_detect,
                 "/translit": cmd_translit, "/numwords": cmd_numwords, "/grammar": cmd_grammar,
                 "/alphabet": cmd_alphabet, "/sandhi": cmd_sandhi, "/decline": cmd_decline, "/conjugate": cmd_conjugate,
-                "/books": cmd_books, "/book": cmd_book, "/engines": cmd_engines, "/train": cmd_train}
+                "/books": cmd_books, "/book": cmd_book, "/engines": cmd_engines, "/train": cmd_train,
+                "/roadmap": cmd_roadmap}
 WORD_COMMANDS = {"/time": cmd_time, "/convert": cmd_convert, "/passphrase": cmd_passphrase,
                  "/dice": cmd_dice, "/math": cmd_math, "/password": cmd_password, "/files": cmd_files, "/refresh": cmd_refresh,
                  "/read": cmd_read, "/search": cmd_search, "/image": cmd_image, "/pin": cmd_pin,
@@ -5027,6 +5173,10 @@ GRAMMAR (22 Indian languages, primary school to university):
   /conjugate sanskrit gam lat       Sanskrit verb forms (laṭ laṅ loṭ vidhiliṅ lṛṭ)   /conjugate hindi पढ़ना
   /conjugate tamil படி              Tamil present, past and future     /numwords 1234567 tamil (also telugu)
   /rishi hindi past_tense QUESTION  ask the Rishi tutor (AI) about a topic
+STUDY ROADMAP (math, physics, chemistry, computer science - primary school to PhD):
+  /roadmap                          every subject and stage at a glance   /roadmap physics   one subject
+  /roadmap chemistry high           one stage: topics, resources, checkpoint ('class 11', 'uni', 'grad', 'phd')
+  /roadmap order | agents | research   prerequisites, the AI-agent shortcut, research-level advice
 LITERATURE (about 210 works of the 22 Indian languages):
   /books                            works per language               /books tamil   one language's works
   /books search Partition           find works by title, author, theme

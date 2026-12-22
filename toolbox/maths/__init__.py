@@ -54,6 +54,16 @@ Modules (all phases: primary school to graduate level and AI/ML):
                       Lp norms, inner products of functions
     ml_maths          activations, softmax, losses, attention, gradients, optimisers, similarity,
                       covariance, scaling, PCA, logistic regression, k-means, metrics, ROC/AUC
+    school_extras     estimation, calendar, transformations, tessellations, factor theorem, parametric curves
+                      (implicit equation by Gröbner elimination), loci, polar areas
+    university_extras Jordan form, power-series ODE solutions, Sturm-Liouville eigenvalues, posets, non-parametric
+                      tests, quadratic reciprocity, projective coordinates and cross-ratio, finite topologies,
+                      Sylow counts
+    graduate_extras   p-adic numbers, elliptic curves over F_p, simplicial homology, Lie brackets and structure
+                      constants, measure of interval unions, Lebesgue integrals of simple functions, Kaplan-Meier,
+                      autocorrelation, AR fitting, treatment effects, 1-D finite elements
+    research_demos    random-matrix spectra (semicircle law), percolation (Monte Carlo, process pool),
+                      0-dimensional persistent homology
     catalog           list_operations, find_operations, describe_operation, compute, coverage
 
 Use it through the front door:  from toolbox import calculator
@@ -65,5 +75,6 @@ from . import (basic, arithmetic, fractions_ratios, commercial, measurement, geo
                linear_algebra, calculus, differential_eq, optimisation, analysis, complex_analysis,
                abstract_algebra, discrete, numerical,
                transforms, cryptography, stochastic, game_theory, logic_computability, dynamical_systems,
-               information_coding, geometry_advanced, ml_maths)
+               information_coding, geometry_advanced, ml_maths,
+               school_extras, university_extras, graduate_extras, research_demos)
 from .catalog import compute, coverage, describe_operation, find_operations, list_operations  # noqa: F401

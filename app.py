@@ -777,6 +777,8 @@ def command_allowed(text):
         return False, "Choose the AI model in the sidebar (🧠 AI model)."
     if word == "/export":
         return False, "Use ⬇️ Download chat in the sidebar to download the chat."
+    if word == "/roadmap" and len(words) > 1 and words[1].lower() == "links" and not st.session_state.admin:
+        return False, "Checking every roadmap link takes about a minute - it needs an admin account."
     if word == "/train" and len(words) > 1 and not st.session_state.admin:
         return False, "Training and importing models on the server needs an admin account."
     if word == "/engines" and len(words) > 1 and not st.session_state.admin:

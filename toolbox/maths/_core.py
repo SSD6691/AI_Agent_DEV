@@ -56,7 +56,10 @@ DEFAULT_TIME_LIMIT = 10        # seconds allowed for heavy symbolic work
 PRECISION = 12                 # decimal places used to tidy float results
 
 # Levels in teaching order (used to sort and group operations)
-LEVELS = ["general", "primary", "middle", "high", "university", "advanced", "ml"]
+LEVELS = ["general", "primary", "middle", "high", "university", "advanced", "ml", "masters", "phd"]
+# "advanced" (the maths library's graduate level) is shown as the "masters" stage of the study roadmap
+# (toolbox/subjects); "masters" and "phd" are used by the newer subjects.
+SUBJECTS = ("math", "physics", "chemistry", "cs")
 
 
 # ---------------------------------------------------------------------------
@@ -275,7 +278,7 @@ def complex_to_dict(value):
 REGISTRY = {}
 
 
-def register(func, level, topic, example=None):
+def register(func, level, topic, example=None, subject="math"):
     """
     Record a function in the operation registry so it can be listed,
     searched and called by name.
@@ -285,6 +288,7 @@ def register(func, level, topic, example=None):
         level (str):         One of LEVELS, e.g. "primary".
         topic (str):         Syllabus topic, e.g. "Fractions".
         example (str|None):  A short usage example, e.g. "to_roman(1994)".
+        subject (str):       One of SUBJECTS ("math" by default; physics, chemistry and cs use the same registry).
 
     Returns:
         callable: The same function, unchanged.
@@ -295,6 +299,8 @@ def register(func, level, topic, example=None):
     """
     if level not in LEVELS:
         raise RuntimeError(f"Unknown level '{level}' for {func.__name__}.")
+    if subject not in SUBJECTS:
+        raise RuntimeError(f"Unknown subject '{subject}' for {func.__name__}.")
     if func.__name__ in REGISTRY:
         raise RuntimeError(f"Operation name '{func.__name__}' is registered twice.")
     doc = inspect.getdoc(func) or ""
@@ -305,11 +311,12 @@ def register(func, level, topic, example=None):
         "summary": doc.strip().splitlines()[0] if doc.strip() else "",
         "example": example,
         "module": func.__module__.rsplit(".", 1)[-1],
+        "subject": subject,
     }
     return func
 
 
-def operation(level, topic, example=None):
+def operation(level, topic, example=None, subject="math"):
     """
     Decorator that makes a function a public calculator operation: it is
     wrapped with safe() and recorded in REGISTRY.
@@ -318,6 +325,7 @@ def operation(level, topic, example=None):
         level (str):        One of LEVELS, e.g. "middle".
         topic (str):        Syllabus topic, e.g. "Simple and compound interest".
         example (str|None): A short usage example.
+        subject (str):      "math" (default), "physics", "chemistry" or "cs".
 
     Returns:
         callable: A decorator. The decorated function is the safe version.
@@ -332,7 +340,7 @@ def operation(level, topic, example=None):
         Returns:
             callable: The safe, registered function.
         """
-        return register(safe(func), level, topic, example)
+        return register(safe(func), level, topic, example, subject)
     return decorator
 
 

@@ -83,7 +83,7 @@ code = ("import sys; [sys.modules.__setitem__(m, None) for m in "
         "('assistant_4','assistant_3','assistant_2','assistant','hello_ai')]; import assistant_5 as a; "
         "print(len(a.TOOLS), a.TOOLBOX_IMPORT_ERROR)")
 r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=120)
-check("imports alone", r.stdout.strip(), "32 None")
+check("imports alone", r.stdout.strip(), "33 None")
 if r.returncode:
     print(r.stderr[-1500:])
 source = open(os.path.join(ROOT, "assistant_5.py"), encoding="utf-8").read()
