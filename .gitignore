@@ -11,3 +11,6 @@ Output_Files/model_benchmark.json
 Output_Files/model_benchmark.tmp
 # chats saved with /export (may contain private conversations)
 Output_Files/assistant5_chat_*
+
+# Fine-tuning data built by training/build_dataset.py (regenerate it; can be large)
+training/out/

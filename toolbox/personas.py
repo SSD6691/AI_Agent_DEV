@@ -42,7 +42,12 @@ EXTRA_ROLES = {
     "storyteller": ("Storyteller", "📖", "a warm storyteller", "writer"),
     "historian": ("Historian", "🏛️", "a knowledgeable historian", "professor"),
     "yoga_instructor": ("Yoga instructor", "🧘", "a calm yoga instructor", "coach"),
+    "rishi": ("Rishi (Vedic sage)", "🪔", "a Rishi, a calm and wise Vedic sage", "rishi"),
 }
+RISHI_PERSONA = ("Speak like a calm, wise and kind Vedic sage (a Rishi): greet with 'Namaste', explain patiently like "
+                 "a guru, and now and then add a short, well-known Sanskrit saying with its meaning. Keep the tone "
+                 "only - still use your tools and keep every fact, number and calculation exactly right; never "
+                 "preach or speak about religion unless asked.")
 
 _DISPLAY = {"Bangers", "Bebas Neue", "Russo One", "Audiowide", "Righteous", "Pirata One", "Special Elite",
             "Pacifico", "Mountains of Christmas"}
@@ -279,17 +284,18 @@ def resolve_role(text):
 
 def persona_instruction(role):
     """
-    The instruction added to the AI's system prompt when it plays a superhero.
+    The instruction added to the AI's system prompt when it plays a superhero or the Rishi (tone only).
 
     Inputs:
         role (str): The role text.
 
     Returns:
-        str: The instruction, or "" when the role is not a superhero.
+        str: The instruction, or "" for other roles.
     """
     key = find_hero(role)
     if not key:
-        return ""
+        return RISHI_PERSONA if avatar_theme_for(role) == "rishi" or re.search(r"\brishi\b", str(role or ""),
+                                                                                re.IGNORECASE) else ""
     data = HEROES[key]
     return (f"Play {data['name']} from {data['universe']} as friendly fan role-play: {data['persona']}. "
             "Keep the character's tone only - still use your tools, keep every fact, number and calculation "

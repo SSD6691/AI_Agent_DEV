@@ -4,3 +4,4 @@
 -r requirements.txt
 zxing-cpp==3.2.2         # decodes QR codes in tests/test_app.py
 websockets==17.4         # already installed with streamlit; used by browser screenshot helpers
+pypdfium2==5.16.0        # draws PDF pages as pictures in tests/test_chat_export.py (Indian scripts check)

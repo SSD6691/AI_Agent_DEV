@@ -393,10 +393,12 @@ def public_user(user):
     Returns:
         dict: id, email, role, is_verified, status, display_name, preferred_role, theme_mode,
               font_size, avatar_settings, created_at, last_login_at, preferred_provider, preferred_model,
+              preferred_languages,
               has_password.
     """
     keys = ("id", "email", "role", "is_verified", "status", "display_name", "preferred_role", "theme_mode",
-            "font_size", "avatar_settings", "created_at", "last_login_at", "preferred_provider", "preferred_model")
+            "font_size", "avatar_settings", "created_at", "last_login_at", "preferred_provider", "preferred_model",
+            "preferred_languages")
     data = {key: user.get(key) for key in keys}
     data["is_verified"] = bool(data["is_verified"])
     data["has_password"] = bool(user.get("password_hash"))

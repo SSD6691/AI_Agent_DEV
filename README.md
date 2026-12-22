@@ -31,7 +31,7 @@ uploaded files and the **input / output / total tokens** of every AI call – an
 | 📁 **Files** | 14 kinds of document + 96 image formats, BM25 search with citations ("payslip.pdf, page 1") |
 | 🖼️ **Images** | Facts/EXIF/GPS, text via OCR (Tesseract), descriptions via a local vision model |
 | 🎓 **Learning** | When no tool fits, the AI can write a new one: safety-checked, sandbox-tested, saved only after you approve |
-| 🎭 **Roles & avatar** | 25 drawn avatar themes × 7 expressions, made locally as SVG; 30 ready-made roles incl. 20 superheroes |
+| 🎭 **Roles & avatar** | 26 drawn avatar themes × 7 expressions, made locally as SVG (incl. a Rishi – a Vedic sage); 31 ready-made roles incl. 20 superheroes |
 | 🦸 **Superhero looks** | Each hero gets its own page: colours, original background pattern, Google fonts, emblem, logo, tab icon, motto, corner style, avatar colours (tone only – tools and facts unchanged) |
 | ⬇️ **Chat download** | 11 formats (DOCX, PDF, XLSX, PPTX, HTML, MD, TXT, CSV, JSON, PNG, JPEG) in the role's colours; generated passwords and PINs left out by default |
 | 👤 **Accounts** | Sign up with e-mail (confirmed by code), password or one-time code (OTP) sign-in, forgot password, Google sign-in, admins |
@@ -39,10 +39,13 @@ uploaded files and the **input / output / total tokens** of every AI call – an
 | 🎟️ **Token allowance** | Per-account allowance (default 100,000), checked before every AI call; renewal requests approved by admins, e-mail notifications |
 | ⚡ **Parallel** | Many visitors answered at once, parallel tool calls, files parsed in parallel processes, parallel OCR and dashboards |
 | ➗ **Readable maths** | LaTeX drawn properly on the web (`$$ M = \frac{275625}{525} $$`), plain Unicode in the terminal (`M = 275625/525 = 525`) |
-| 🎨 **Role looks** | 25 page looks (colours, background, fonts) that follow the role, text-size control, all checked for WCAG contrast |
+| 🎨 **Role looks** | 26 page looks (+ 20 hero looks and a Vedic dusk look) (colours, background, fonts) that follow the role, text-size control, all checked for WCAG contrast |
 | 🔗 **Sharing** | Public link (`share_app.py`), Streamlit Cloud + Neon, Google Colab, Databricks notebook and Databricks Apps ([SHARING.md](SHARING.md)) |
 | 🔒 **Privacy & safety** | ID numbers masked before cloud AI, file text treated as data, two-layer code sandbox, hashed passwords and codes, generated secrets never stored |
-| ✅ **Tested** | 27 automated test suites (no network needed) on Python 3.15, plus live tests and a model benchmark |
+| 📜 **Grammar** | 22 Indian languages × 5 levels (primary school to university) × 60 topics; a pack for every language (full Hindi and Sanskrit packs); exact Sanskrit sandhi, noun and verb forms, Hindi verb and noun tables and Tamil case and verb forms; alphabet charts for all 22; practice rounds; the Rishi AI tutor |
+| 🌏 **Languages & translation** | The **Anuvāda** page in a Vedic look (dawn and dusk, palm-leaf cards, ॐ-in-lotus emblem). | **Translate** between all 22 Indian languages of the Eighth Schedule, English, Russian, Chinese, Japanese, French and 23 more (any other language by name, best effort) – several languages at once, in parallel, with romanised lines and an optional quality check; automatic detection of the language of any text, conversion between scripts (Devanagari ↔ Tamil ↔ Ol Chiki ↔ Meetei Mayek ↔ Urdu ↔ IAST …), native digits, numbers in words (lakh/crore), Noto fonts for every script |
+| 📚 **Literature** | About 210 works of the 22 languages ([LITERATURE.md](LITERATURE.md)): cards with author, period, summary, awards and copyright status (unconfirmed titles marked, nothing invented); public-domain texts (Gita, Ramayana, Mahabharata, Gitanjali, Shakuntala …) searched with citations; *Ask the Rishi about this work*; a quiz |
+| ✅ **Tested** | 39 automated test suites (no network needed) on Python 3.15, plus live tests and a model benchmark |
 
 ---
 
@@ -75,6 +78,12 @@ uploaded files and the **input / output / total tokens** of every AI call – an
    - [3.22 Fast local models](#322-fast-local-models)
    - [3.23 Superhero roles and looks](#323-superhero-roles-and-looks)
    - [3.24 Downloading a chat](#324-downloading-a-chat)
+   - [3.25 Languages, scripts and automatic detection](#325-languages-scripts-and-automatic-detection)
+   - [3.26 The translation engine](#326-the-translation-engine)
+   - [3.27 The Vedic look and the Anuvāda page](#327-the-vedic-look-and-the-anuvāda-page)
+   - [3.28 The grammar course](#328-the-grammar-course)
+   - [3.29 Literature: catalogue, free texts, citations](#329-literature-catalogue-free-texts-citations)
+   - [3.30 Translation quality and the local model's training](#330-translation-quality-and-the-local-models-training)
 4. [Configuration](#4-configuration)
 5. [Security and privacy model](#5-security-and-privacy-model)
 6. [Testing](#6-testing)
@@ -102,6 +111,7 @@ Optional extras:
 | **Ollama** + `qwen3:4b` | Local AI used when OpenAI is unavailable (or the only AI, without a key) | Install from ollama.com, then `ollama pull qwen3:4b` |
 | Vision model | Describes pictures (Level 3 image understanding) | Admin page → Models (downloads it for you), or `/model qwen3.5:4b`; see [MODELS.md](MODELS.md) |
 | **Tesseract** | Reads text in images and scanned PDFs (OCR) | Windows: UB Mannheim installer · Linux: `apt install tesseract-ocr` |
+| **lingua** (Python 3.15 only) | Better detection of world languages (English, French, Russian …). On older Pythons `requirements.txt` installs it; without it a built-in word list is used | `pip install --no-deps lingua-language-detector==1.3.4` |
 
 ### 1.2 Settings: `.env`
 
@@ -198,18 +208,26 @@ In the web app, **"Ask about: All files / one file"** narrows the search to a si
 | `/wifi` | `/wifi "Home Net" s3cret` | | `/learn [what]` 🤖 | teach a new tool (admin on the web) |
 | `/strength` | `/strength hello123` | | `/learned …` | list / test / approve / delete learned tools |
 | `/dice` | `/dice 3 20` | | `/export FORMAT` | save the chat as a file (terminal; §2.7) |
+| `/translate` 🤖 | `/translate to tamil Good morning` | | `/detect TEXT` | which language and script (§2.8) |
+| `/translit` | `/translit नमस्ते to tamil` | | `/numwords` | `/numwords 1234567 hindi` |
+| `/languages` | every language | | `/tr` 🤖 | short form of `/translate` |
+| `/grammar` | `/grammar sanskrit sandhi` | | `/alphabet` | `/alphabet tamil` |
+| `/sandhi` | `/sandhi deva+indra` | | `/decline` | `/decline sanskrit राम` · `/decline hindi लड़का` · `/decline tamil வீடு` |
+| `/conjugate` | `/conjugate sanskrit gam laṅ` · `/conjugate hindi पढ़ना` · `/conjugate tamil படி` | | `/rishi` 🤖 | `/rishi hindi past_tense when do I use ने?` |
+| `/books` | `/books tamil` · `/books search Partition` · `/books download all` | | `/book` | `/book Pather Panchali` |
+| `/ask-book` 🤖 | `/ask-book Bhagavad Gita :: what is karma yoga?` | | `/books passages` | `/books passages golden deer` |
 
 Terminal chat words: `help`, `tools`, `files`, `history`, `clear`, `role`, `role batman`, `roles`,
 `whoami`, `memory on|off`, `privacy`, `quit`. Start options: `--ask`, `--role` (e.g. `--role spiderman`),
-`--no-memory`, `--no-welcome`.
+`--no-memory`, `--no-welcome`, `--model`, `--translate LANGUAGE` (translation mode, §2.8).
 
 ### 2.4 Roles and the avatar
 
 Give the assistant any role, such as "a patient maths teacher", "a cheerful pirate captain" or
-"a tax lawyer". It answers in that voice, and its avatar is chosen from 25 themes:
+"a tax lawyer". It answers in that voice, and its avatar is chosen from 26 themes:
 assistant (robot), teacher, professor, pirate, doctor, nurse, chef, scientist, detective,
 wizard, astronaut, lawyer, artist, musician, coach, programmer, accountant, king, queen, ninja,
-superhero, farmer, writer, Santa and student.
+superhero, farmer, writer, Santa, student and **Rishi** (a Vedic sage – "guru", "sage", "yogi" also choose it).
 
 Words that name a **person** beat **topic** words, so "a *tax lawyer*" gives the lawyer theme.
 Otherwise the earliest keyword wins, so "a *pirate* who teaches maths" gives the pirate.
@@ -223,7 +241,7 @@ In the web app the **page look** follows the role as well (see [§3.19](#319-pag
 
 | Group | Roles |
 |---|---|
-| **Everyday** | the 25 avatar roles above, plus travel guide, career coach, storyteller, historian and yoga instructor |
+| **Everyday** | the 26 avatar roles above, plus travel guide, career coach, storyteller, historian, yoga instructor and **Rishi (Vedic sage)** – calm and wise, greets with "Namaste", now and then a short Sanskrit saying with its meaning (tone only); the chat takes the Vedic look |
 | **DC heroes** | Superman, Batman, Wonder Woman, The Flash, Aquaman, Green Lantern, Cyborg, Shazam, Martian Manhunter, Supergirl |
 | **Marvel heroes** | Spider-Man, Iron Man, Captain America, Thor, Hulk, Black Panther, Black Widow, Doctor Strange, Wolverine, Captain Marvel |
 
@@ -242,8 +260,9 @@ app's own simple designs – no official logos, costumes, artwork or quotes are 
 |---|---|---|
 | **Sign in** | everyone not signed in | sign in with password or an e-mailed code, create an account, reset a forgotten password, Google |
 | **Chat** | signed-in users | the assistant: questions, tools, files, roles, quick commands; token meter in the sidebar |
+| **🪔 Anuvāda** | signed-in users | translation in the Vedic look: detect, translate into up to 5 languages at once, swap ⇄, quality check, word meanings, copy and download; grammar, alphabets and practice; **literature** (cards, free texts with citations, Ask the Rishi, quiz); script converter and numbers in words (§2.8–2.10, §3.27–3.29) |
 | **My account** | signed-in users | allowance, tokens per day (input/output), per model, **request more tokens**, profile and look, password, earlier conversations |
-| **Admin** | admins | usage dashboard, **approve / reject token requests**, manage accounts (allowance, suspend, admin), **Models** (defaults, allowed models, picture model, downloads), audit log, e-mail status and outbox |
+| **Admin** | admins | usage dashboard, **approve / reject token requests**, manage accounts (allowance, suspend, admin), **Models** (defaults, allowed models, picture model, downloads), audit log, e-mail status and outbox, **Literature** (download the free texts), **Translation engines** (fonts for downloads, IndicTrans2 models), **Languages** (translations by language pair and engine, literature questions) |
 
 ### 2.6 Choosing the AI model
 
@@ -287,7 +306,7 @@ Saved conversations: **My account → History** → *⬇️ Download this conver
 | Format | What you get |
 |---|---|
 | Word `.docx` | title band in the role's colour, coloured names, QR codes as pictures |
-| PDF `.pdf` | the same in a PDF (bundled DejaVu font: accents, Greek and maths symbols print; emoji are dropped) |
+| PDF `.pdf` | the same in a PDF: **every Indian script, Urdu and Arabic print correctly** (joined letters, right to left), plus accents, Greek and maths symbols; Chinese / Japanese / Korean after `/languages fonts download`; emoji are dropped |
 | Excel `.xlsx` | one row per message (#, time, who, message), QR codes beside their row |
 | PowerPoint `.pptx` | a title slide in the role's colours, then one slide per message |
 | Web page `.html` | the chat in the role's look; formulas drawn with KaTeX |
@@ -298,6 +317,135 @@ Saved conversations: **My account → History** → *⬇️ Download this conver
   "[generated password or PIN left out]"). Untick *Leave out generated passwords and PINs* (web) or add
   `--with-secrets` (terminal) to keep them. Saved conversations never contain them at all.
 - **Formulas** become readable text (`x² + y²`, `√2`, `a/b`) except in the HTML file, which keeps them.
+
+### 2.8 Translating
+
+Translate between **all 22 Indian languages**, **English, Russian, Chinese, Japanese, French** and 23 more
+world and neighbouring languages – you never have to say what language you typed, it is detected.
+
+| How | Example |
+|---|---|
+| Terminal / web chat | `/translate to tamil Good morning, how are you?` |
+| Several languages at once | `/translate to hindi,bengali,french Good morning` · `/translate to all …` (every Indian language) |
+| Say the source | `/translate hindi>english आप कैसे हैं?` |
+| Options (anywhere) | `--formal` `--informal` `--respectful` · `--check` (translate back into English) · `--gloss` (word meanings) · `--script=devanagari` (e.g. Santali in Devanagari) · `--keep=Ravi,Acme` (never translate these) |
+| Translation mode | `python assistant_5.py --translate tamil` – every line you type is translated; `exit` leaves |
+| One translation | `python assistant_5.py --translate hindi,french --ask "Good morning!"` |
+| Just ask | "How do I say *thank you* in Japanese?" – the assistant uses its translation tool |
+| No AI needed | `/detect TEXT` (language, script, confidence) · `/translit TEXT to tamil\|iast\|latin\|santali\|urdu` (change the script only) · `/numwords 1234567 hindi` (english, hindi, tamil, telugu) · `/languages` |
+
+A result looks like this (real output, OpenAI `gpt-6-luna`, with `--check`):
+
+```text
+From English (detected, 98%)
+
+── हिन्दी · Hindi  ·  OpenAI gpt-6-luna ──
+सुप्रभात! बैठक सुबह 10 बजे है। जाने से पहले कृपया मुझे test@example.com पर ईमेल करें।
+   (suprabhat! baithak subah 10 baje hai. jane se pahale kripaya mujhe test@example.com par imel karen.)
+   Back into English: Good morning! The meeting is at 10 a.m. Before you leave, please email me at test@example.com.
+
+── ᱥᱟᱱᱛᱟᱲᱤ · Santali  ·  OpenAI gpt-6-luna ──
+ᱡᱚᱦᱟᱨ! ᱢᱤᱴᱤᱝ ᱥᱮᱛᱟᱜ 10 ᱴᱟ ᱨᱮᱭᱟ᱾ …
+```
+
+**The Anuvāda page** (🪔 in the top bar) does the same with a form: type or paste any text, leave *From* on
+*Detect automatically*, choose up to 5 languages under *To* (or type another language), and press **Translate**.
+Each result is a palm-leaf card in the right font and direction (Urdu in Nastaliq, right to left), with a
+romanised line for Indian languages (not for Urdu, Kashmiri and Sindhi, whose spelling leaves out short
+vowels), notes, warnings and a *Copy* box. **⇄** swaps the languages and translates back; *Options* has the
+tone, words to keep, the quality check and word meanings; downloads as text or Word; the last 10 translations
+are listed. The **Script converter** tab detects a language, changes the script (no AI) and writes numbers
+in a language's digits and words. *Prabhāta / Sandhyā* switches between the dawn and dusk looks.
+
+**Quality** (measured - full table in [LANGUAGES.md](LANGUAGES.md)): 6 English sentences were translated into
+each of the 22 Indian languages, translated back into English by a fixed judge and scored with chrF (0-100):
+
+| Engine | 🟢 good | 🟡 fair | 🔴 weak | Average chrF | Time per language |
+|---|---|---|---|---|---|
+| OpenAI `gpt-6-luna` | 21 | 1 | 0 | 81.9 | about 5 s |
+| Local `qwen3:4b-instruct` (GTX 1650) | 5 | 4 | 13 | 55.3 (where it answered) | 20 s - 6 min |
+
+The small local model **timed out** in Kashmiri, Manipuri, Santali, Sindhi and Telugu, and answered **in Hindi**
+when asked for Bodo, Dogri, Konkani, Maithili and Sanskrit (the benchmark's language check catches this). Its
+translations carry a warning; use OpenAI for Indian languages. Each result shows its benchmark badge. The free
+offline translator **IndicTrans2** can be added (`/engines`, §3.26), and `rishi-indic` (§2.11) was measured
+too: 53.3 vs 54.0 for the base model on 7 languages - not better, so the base model stays the default.
+
+### 2.9 Grammar, alphabets and practice
+
+Grammar for the **22 Indian languages** at five levels – **primary (classes 1–5), upper primary (6–8),
+secondary (9–10), higher secondary (11–12) and university (BA/MA)** – with **12 topics per level** (60 in all:
+alphabet, nouns, cases, tenses, sandhi, samāsa, voice, metre, alaṅkāra, rasa, phonology, syntax, the classical
+grammar traditions …).
+
+| Where | What |
+|---|---|
+| 🪔 Anuvāda → **📜 Grammar** | choose a language, a level and a topic (✓ = written for this language): the general explanation, the language's own rule, examples with romanised lines and meanings, *Try it* questions, **🔧 Exact forms** (Sanskrit sandhi, noun forms, verb forms; Hindi noun and verb forms) and **🧘 Ask the Rishi** (the AI tutor explains, answers your question or checks your sentence) |
+| 🪔 Anuvāda → **🔤 Alphabet** | the letters of any of the 22 languages with romanisation (and IPA for Devanagari) |
+| 🪔 Anuvāda → **🎯 Practice** | rounds of 8 questions from the exercises, checked without AI, with a score |
+| Terminal | `/grammar`, `/grammar hindi primary`, `/grammar sanskrit sandhi`, `/alphabet tamil`, `/sandhi deva+indra`, `/decline sanskrit राम`, `/conjugate sanskrit gam laṅ`, `/conjugate hindi पढ़ना`, `/decline tamil மரம்`, `/conjugate tamil வா`, `/rishi hindi past_tense …` |
+| Chat | "Explain samāsa in Sanskrit", "Conjugate √gam in the imperfect" – the assistant uses the `grammar_topic` and `grammar_forms` tools |
+
+**How far each language is written** (`/grammar` shows the live numbers):
+
+| Language | Topics written | Notes |
+|---|---|---|
+| Hindi | 60 / 60 (134 examples, 85 exercises) | exact verb and noun tables |
+| Sanskrit | 60 / 60 (90 examples, 66 exercises) | exact sandhi, 11 noun patterns, 26 roots × 5 tense-moods |
+| Bengali | 43 / 60 | classifiers, no gender, sādhu / calit styles |
+| Marathi | 32 / 60 | three genders, ergative -ने, -ला / -चा / -त cases |
+| Gujarati, Punjabi, Urdu | 23 / 60 each | Punjabi tones and Gurmukhi signs; Urdu izāfat and script (no romanised guesses) |
+| Nepali, Odia, Assamese | 14–15 / 60 | Nepali copulas हो / छ, Assamese classifiers and ন- negation, Odia plural markers |
+| Konkani, Maithili, Dogri, Kashmiri, Sindhi | 5–8 core topics | *needs native-speaker review* – kept small on purpose |
+| Tamil | 25 / 60 | exact case forms (8 cases, the -ம் → -த்த- and -டு → -ட்டு patterns) and verb forms (8 common verbs × 3 tenses); numbers in words |
+| Telugu, Kannada, Malayalam | 16–18 / 60 | Telugu vibhaktulu and numbers in words; Kannada and Malayalam cases, verbs, sandhi; Malayalam verbs without person endings |
+| Bodo, Manipuri, Santali | 9–11 core topics | *needs native-speaker review*; Santali dual and inclusive / exclusive “we”, Meetei Mayek letters named after body parts, Bodo cases (no romanised guesses for Bodo) |
+
+Packs of the languages marked *needs native-speaker review* (Bodo, Dogri, Kashmiri, Konkani, Maithili,
+Manipuri, Santali, Sindhi) will say so on every page; corrections from native speakers are welcome. Every one of
+the 22 languages now has its own pack.
+
+### 2.10 Literature
+
+About **210 works** of the 22 Indian languages - from the Rigveda, Tirukkural and Kirtan Ghosha to Pather
+Panchali, Godaan, Chemmeen and Aadujeevitham - each with a card: the title in its own script, author, period,
+kind, a short summary, themes, awards, the copyright status and links to grammar topics. The full list, with the
+corrections made to the original list, is in **[LITERATURE.md](LITERATURE.md)**.
+
+| Where | How |
+|---|---|
+| Web | 🪔 Anuvāda → **📚 Literature**: pick a language and a work; search its free text; *Ask the Rishi about this work*; *Translate a passage*; a quiz |
+| Terminal / web chat | `/books` (works per language) · `/books tamil` · `/books search Partition` · `/book Pather Panchali` · `/book Mrityunjay marathi` |
+| Free texts | `/books texts` · `/books download all` (admins on the web: Admin → Literature) · `/books passages duty without attachment` |
+| Ask the Rishi (AI) | `/ask-book Bhagavad Gita :: what is karma yoga?` - the answer cites passages as [1], [2] … with "Chapter II", "Book III, Canto XLIV" … |
+| Your own copy | `/books add tirukkural kural.txt` (a file in Input_Files) - searchable, kept in `data/literature/own` on your computer only |
+| Chat | "Who wrote Chemmeen?", "Find the golden deer in the Ramayana" - the AI uses the `literature_card` and `search_literature` tools |
+
+**What is real and what is not.** Details are filled in only when they are well established or were checked
+against published sources; **38 titles that could not be confirmed** (mostly Bodo, Konkani, Santali and some
+Kashmiri, Dogri and Manipuri titles) are kept as *unverified* cards with **no** author, year or summary - nothing
+is invented. Free texts are offered only for **public-domain** works (English translations from Project
+Gutenberg: the Gita, the Ramayana, the Mahabharata vol. 1, Gitanjali, Shakuntala and the Cloud-Messenger, and
+Santal and Bodo folk tales). Protected modern works have a card only.
+
+### 2.11 Training the local model for Indian languages
+
+The small local model (`qwen3:4b-instruct`) is weak in Indian languages. It is improved in three levels;
+`/train` shows where each stands.
+
+| Level | What | How |
+|---|---|---|
+| 1 | **`rishi-indic`** - an Ollama model made from the base model with the Rishi's instructions (scripts, respectful forms, never invent) and translation settings (temperature 0.3, 8,192-token context) | `/train create` (seconds) · use it: `/model ollama rishi-indic` |
+| 2 | **Retrieval** - before the local model answers a grammar or literature question, the matching grammar topics, catalogue cards and free-text passages are added to the request with citations [K1] [K2] … | automatic (`INDIC_RETRIEVAL=auto`: local model only; `on` / `off`) |
+| 3 | **Fine-tuning on Google Colab** (free T4 GPU): QLoRA on the base model, exported as GGUF, **kept only if it beats the base model** in the translation benchmark | `/train dataset` → upload `training/out/*.jsonl` to `notebooks/train_rishi_on_colab.ipynb` → download the `.gguf` → `/train import FILE.gguf` → `python tests/live/live_translate_benchmark.py --model rishi-indic-ft` → `/train decision` |
+
+**Why retrieval rather than "teaching the books".** Training facts into a 4-billion-parameter model makes it
+invent them with confidence; looking them up and quoting them is reliable. Level 2 is therefore what makes the
+local model answer *"Who wrote Chemmeen?"* correctly; level 3 is for fluency in the languages themselves, and
+needs sentence pairs (the notebook can add Samanantar pairs, CC0) to help translation.
+
+In the app, the Modelfile's own instructions are replaced by the assistant's instructions for each chat, so
+level 1 helps mainly through its settings (and when you use `ollama run rishi-indic` directly).
 
 ---
 
@@ -379,6 +527,8 @@ AI_Agent_DEV/
 ├── webui/session.py          the signed-in user: preferences, page look, account box, sign-out
 ├── webui/models.py           the 🧠 AI model picker, download progress, Admin → Models tab
 ├── webui/downloads.py        the "⬇️ Download chat" box (Chat page and My account → History)
+├── webui/indic_fonts.py      text in the right font, direction (RTL) and language on the web page
+├── app_pages/translate.py    the 🪔 Anuvāda page: translate, script converter (Vedic look)
 ├── share_app.py              public link (Cloudflare quick tunnel) + clean project zip
 ├── notebooks/                run_on_colab.ipynb · run_on_databricks.py
 ├── app.yaml                  Databricks Apps configuration
@@ -395,7 +545,7 @@ AI_Agent_DEV/
 │   ├── ai_provider.py        OpenAI → Ollama chain: failover, cooldown, usage, spending guard
 │   ├── tool_learning.py      learn new tools: design → code → check → sandbox test → review → save
 │   ├── learned/              tools the assistant has learned (created on first save)
-│   ├── avatar.py             the illustrated SVG avatar: 25 themes × 7 expressions
+│   ├── avatar.py             the illustrated SVG avatar: 26 themes × 7 expressions (incl. the Rishi)
 │   ├── database.py           SQLite / Postgres: 14 tables, users, codes, quotas, usage, conversations …
 │   ├── activity.py           Recorder: writes conversations, tool calls, files and tokens (no secrets)
 │   ├── auth.py               accounts: scrypt passwords, e-mailed codes, lockouts, Google sign-in
@@ -403,23 +553,55 @@ AI_Agent_DEV/
 │   ├── quotas.py             token allowance guard, renewal requests, admin decisions
 │   ├── parallel.py           order-keeping thread / process maps
 │   ├── formatting.py         readable maths: LaTeX for the web, Unicode text for the terminal
-│   ├── role_themes.py        25 page looks (+ 20 hero looks) with WCAG contrast checks
+│   ├── role_themes.py        26 page looks (+ 20 hero looks, + the Vedic dusk look) with WCAG contrast checks
+│   ├── vedic_theme.py        Vedic dawn/dusk looks, palm-leaf/lotus/mandala patterns, ॐ-in-lotus emblem, diya, mottos
 │   ├── personas.py           20 superheroes (persona, colours, fonts, motto) + 5 extra everyday roles
 │   ├── hero_themes.py        hero looks: original emblems, logos, background patterns, tab icons, header
 │   ├── chat_export.py        download a chat: DOCX, PDF, XLSX, PPTX, HTML, MD, TXT, CSV, JSON, PNG, JPEG
+│   ├── text_render.py        every script in downloads: HarfBuzz-shaped PDFs, resvg-drawn lines in pictures
+│   ├── translator.py         the translation engine: pieces × targets in parallel, engines auto / ai / indictrans
+│   ├── indic_knowledge.py    retrieval: grammar topics, catalogue cards and passages for the local model
+│   ├── model_training.py     rishi-indic Modelfile, ollama create, GGUF import, keep-only-if-better
+│   ├── indictrans.py         optional offline IndicTrans2: status, downloads, pre/post-processing, batches
+│   ├── languages/            Indian and world languages (§3.25)
+│   │   ├── registry.py       the 22 Indian languages: names, codes, scripts, family, review status
+│   │   ├── world.py          English, Russian, Chinese, Japanese, French, 18 more, India's neighbours
+│   │   ├── scripts.py        25 scripts: Unicode ranges, digits, full stops, direction, fonts
+│   │   ├── detect.py         automatic language detection (own rules + lingua + optional AI tie-breaker)
+│   │   ├── transliterate.py  writing text in another script (incl. Ol Chiki, Meetei Mayek, Urdu)
+│   │   ├── numbers.py        native digits, lakh/crore grouping, numbers in words
+│   │   ├── fonts.py          the Noto font for each script; bundled + downloaded fonts
+│   │   ├── report.py         translation quality (chrF, badges) and LANGUAGES.md
+│   │   ├── benchmark.json    the last translation benchmark (quality badges)
+│   │   └── grammar/          the grammar course (§3.28)
+│   │       ├── skeleton.py       5 levels × 12 topics with general explanations
+│   │       ├── hindi.py, sanskrit.py, …  language packs: rule, examples, exercises per topic
+│   │       ├── alphabet.py       alphabet charts of the 22 languages (romanisation, IPA)
+│   │       ├── sanskrit_tools.py exact sandhi, noun forms (śabda-rūpa), verb forms (dhātu-rūpa)
+│   │       ├── hindi_tools.py    exact Hindi verb and noun forms
+│   │       └── dravidian_tools.py  Tamil cases and verbs, Tamil and Telugu numbers in words
+│   ├── literature/           Indian literature (§3.29)
+│   │   ├── __init__.py       find works, copyright status, quiz, Ask the Rishi, LITERATURE.md
+│   │   ├── texts.py          free public-domain texts: download, passages with citations, BM25 search
+│   │   └── catalogue/        one module per language: about 210 cards (assamese.py … urdu.py)
 │   ├── model_catalog.py      20 OpenAI + 20 Ollama models: prices, how to call them, GPU fit, recommendations
 │   ├── model_policy.py       who may use which model, starting model, admin model settings
 │   ├── ollama_manager.py     the local Ollama server: start it, list, plan and download models (progress, resume)
 │   └── errors.py             ToolboxError
-├── tests/                    27 offline test suites + run_all.py; live/ tests use the real AI + the model benchmark
+├── tests/                    30 offline test suites + run_all.py; live/ tests use the real AI + the model benchmark
+├── LITERATURE.md             the literature catalogue (generated from toolbox/literature)
+├── training/build_dataset.py  fine-tuning data (grammar, literature, sentence pairs) → training/out/ (not committed)
+├── notebooks/train_rishi_on_colab.ipynb  QLoRA fine-tuning on Colab, GGUF export
+├── LANGUAGES.md              translation quality per language and engine, coverage (generated)
 ├── MODELS.md                 the AI models: recommendations, official prices, benchmark results, local models
 ├── Input_Files/              your files for the terminal assistant (guide inside)
 ├── Output_Files/             saved QR codes, avatar gallery, chats saved with /export (git-ignored)
-├── assets/fonts/             DejaVu Sans (free licence) for PDF and picture downloads
+├── assets/fonts/             DejaVu Sans + Noto fonts for all Indian scripts (SIL OFL, about 5 MB)
 ├── data/                     assistant5.db, outbox/ (unsent e-mails), auth_secret.key - never committed
 ├── Archive/                  the earlier assistants (zip), kept locally - not published (.gitignore)
 ├── .streamlit/               config.toml (theme, limits) · secrets.toml.example
 ├── requirements.txt          exact tested package versions (requirements-dev.txt adds test tools)
+├── requirements-indictrans.txt  optional: PyTorch, transformers, sentencepiece for IndicTrans2
 ├── packages.txt              Linux system packages for hosting (Tesseract OCR)
 └── .env                      your settings and keys (never committed)
 ```
@@ -797,7 +979,10 @@ Google sign-in survives refreshes (it uses Streamlit's signed cookie).
 
 `toolbox/database.py` uses SQLAlchemy Core, so the same code runs on **SQLite** (the file
 `data/assistant5.db`, with WAL mode and foreign keys) and **Postgres** (set `DATABASE_URL`, e.g. a free
-Neon database). Tables are created on first use.
+Neon database). Tables are created on first use, and older databases are upgraded automatically: **schema 3**
+adds `translations` (who translated what, between which languages, with which engine, tokens and time - the
+texts are stored like chat messages), `literature_queries` ("Ask the Rishi about this work") and
+`users.preferred_languages` (the Anuvāda page starts with your last target languages).
 
 ```mermaid
 erDiagram
@@ -812,6 +997,8 @@ erDiagram
     USERS ||--o{ UPLOADED_FILES : "uploads"
     USERS ||--o{ GENERATED_ITEMS : "generates"
     USERS ||--o{ AUDIT_LOG : "acts"
+    USERS ||--o{ TRANSLATIONS : "translates"
+    USERS ||--o{ LITERATURE_QUERIES : "asks about works"
     USERS {
         int id PK
         string email UK
@@ -919,6 +1106,14 @@ in the database, never taken from the caller.
 | Admin dashboard panels | `@st.fragment(parallel=True)` | four database queries load together |
 | Notification e-mails | a background thread pool | pages never wait for the mail server |
 | Local Ollama | **limited** to one request at a time (`OLLAMA_PARALLEL`) | a small local model only gets slower with overlap |
+| Translations | every (piece, target language) pair is a job in a thread pool (`TRANSLATE_PARALLEL`, 6); quality checks too | "to all 22 Indian languages" takes about as long as 4 one after another |
+| Language detection of long documents | paragraphs in **processes** (`detect_document`) | pure computation |
+| Font downloads | threads, 4 at a time | waiting on the network |
+| Literature catalogue | the 22 language modules are loaded in threads | many small imports |
+| Free-text downloads | threads, 4 at a time (polite to Project Gutenberg), each saved via .tmp → rename | waiting on the network |
+| IndicTrans2 | **one worker** (a lock) with batches of 32 sentences sorted by length; translation jobs from the pool queue for it | one GPU / CPU model is fastest with batches, not overlapping calls |
+| Translation benchmark | OpenAI: 6 languages at a time; the local model and IndicTrans2: one at a time | cloud calls wait on the network; one local model |
+| Cutting free texts into passages | **processes** when the texts total 2 MB or more (the Mahabharata alone is 3.6 MB), else threads | pure computation |
 
 **Kept sequential on purpose:** allowance deductions (one database transaction), the rounds of one
 answer (each needs the previous one), the tool-learning steps (each checks the previous one), and
@@ -967,7 +1162,7 @@ flowchart LR
     CSS --> PAGE["st.html(style) on every page"]
 ```
 
-There are 25 looks – one per avatar theme (warm oranges and a script heading for the chef, a dark
+There are 26 looks – one per avatar theme (warm oranges and a script heading for the chef, a dark
 starry page for the astronaut, an editor-style dark page for the programmer …). Body text always uses
 a readable Google font; playful fonts are only used for headings. *Page look → Standard* keeps the
 normal look; *Text size* scales the whole page. Both are saved on the account. Focus outlines are
@@ -1128,6 +1323,277 @@ flowchart LR
   a prepared file is kept until the chat, the format or the checkbox changes.
 - Text that starts with `=`, `+`, `-` or `@` is stored as text in Excel, so a message can never run as a formula.
   In the HTML file every message is escaped; only the app's own Markdown formatting becomes HTML.
+- **Every script prints** (`toolbox/text_render.py`). In PDFs, fpdf2 shapes text with HarfBuzz; each line gets its
+  own script's Noto font as the main font (so DejaVu's few Arabic letters never mix with the Urdu font) and the
+  other fonts as fallbacks; right-to-left lines are right-aligned. Only the fonts of the scripts in the chat are
+  embedded. In PNG / JPEG pictures, Pillow lays out the page and lines in Indian scripts, Urdu, CJK … are drawn
+  by **resvg** (which shapes text) and pasted in - one weight per drawing, so normal text never turns bold.
+  Word, PowerPoint, Excel and HTML leave the drawing to the program that opens them.
+
+```mermaid
+flowchart LR
+    TXT["message lines"] --> Q{"needs shaping?<br/>(Indian, Arabic, CJK …)"}
+    Q -- no --> PLAIN["DejaVu Sans<br/>(Pillow / fpdf2)"]
+    Q -- PDF --> HB["line font = its script's Noto font<br/>+ fallbacks · HarfBuzz shaping<br/>RTL right-aligned"]
+    Q -- picture --> RS["one-line SVG → resvg<br/>(rustybuzz shaping)<br/>pasted into the page"]
+```
+
+### 3.25 Languages, scripts and automatic detection
+
+*Phase 1 of the languages work: the foundations. Translation, the Anuvāda page, grammar, literature and the
+trained local model are built on top of it in the next phases.*
+
+```mermaid
+flowchart LR
+    TXT["any text"] --> SC["scripts.py<br/>which script is each letter?"]
+    SC --> ONE["one-language scripts<br/>Gurmukhi→Punjabi · Ol Chiki→Santali<br/>Meetei Mayek→Manipuri · Hangul→Korean …"]
+    SC --> SH["shared scripts → own rules<br/>Devanagari: 8 languages · Bengali: 3<br/>Perso-Arabic: 7 · Kannada · Tibetan · Han"]
+    SC --> LAT["Latin / Cyrillic<br/>IAST Sanskrit · romanised Hindi<br/>lingua or built-in word lists"]
+    ONE & SH & LAT --> RES{"certain?"}
+    RES -->|yes| OUT["language · script · confidence<br/>alternatives · mixed parts"]
+    RES -->|no| AI["optional AI tie-breaker<br/>or ask the user"]
+```
+
+**Languages.** `toolbox/languages` knows **51 languages**:
+
+| Group | Languages |
+|---|---|
+| Indian (22) | Assamese, Bengali, Bodo, Dogri, Gujarati, Hindi, Kannada, Kashmiri, Konkani, Maithili, Malayalam, Manipuri (Meitei), Marathi, Nepali, Odia, Punjabi, Sanskrit, Santali, Sindhi, Tamil, Telugu, Urdu |
+| World (24) | English, French, Spanish, German, Portuguese, Italian, Dutch, Turkish, Indonesian, Malay, Vietnamese, Swahili, Polish, Russian, Ukrainian, Greek, Hebrew, Arabic, Persian, Chinese (Simplified), Chinese (Traditional), Japanese, Korean, Thai |
+| Neighbours (5) | Sinhala, Burmese, Tibetan, Dzongkha, Pashto |
+
+Each has its own-script name (தமிழ், ᱥᱟᱱᱛᱟᱲᱤ, ꯃꯤꯇꯩꯂꯣꯟ …), ISO and FLORES codes, scripts (main first), family
+and a **review status**: the grammar packs of Bodo, Dogri, Kashmiri, Konkani, Maithili, Manipuri, Santali
+and Sindhi are marked *needs native-speaker review*, because fewer references exist. Any name works:
+`find_language("Bangla")` → bengali, `"oriya"` → odia, `"meitei"` → manipuri, `"zh-TW"` → Chinese (Traditional).
+
+**Detection** (`detect.py`) needs no AI for most texts:
+
+| Script | How the language is chosen |
+|---|---|
+| Devanagari | Hindi, Marathi, Nepali, Sanskrit, Bodo, Dogri, Maithili, Konkani – common words, typical endings (Nepali *-छु*, Marathi *-ला/-ची*), letters (Marathi ळ, Sanskrit ः); Kashmiri (ॳ ॵ) and Sindhi (ॻ ॼ ॾ ॿ) letters |
+| Bengali letters | Assamese (ৰ ৱ), Bengali, Manipuri in Bengali letters |
+| Perso-Arabic | Urdu, Punjabi (Shahmukhi), Sindhi (ڄ ٻ ڃ ۽), Kashmiri (ٲ ۆ), Pashto (ځ ښ), Persian, Arabic |
+| Han / kana | Japanese when kana appears; Simplified vs Traditional Chinese from characters only one uses |
+| Latin | Sanskrit in IAST (ā ṛ ṣ …), romanised Hindi ("aap kaise ho"), romanised Konkani, then lingua (or a built-in word list) for English, French, Spanish … |
+| Cyrillic | Russian or Ukrainian |
+| One-language scripts | Gurmukhi, Gujarati, Odia, Tamil, Telugu, Malayalam, Ol Chiki, Meetei Mayek, Tirhuta, Hangul, Thai, Greek, Hebrew, Sinhala, Myanmar |
+
+The result has the language, script, a confidence, the runners-up and the **other languages in mixed text**
+("मैं आज office जा रहा हूँ" → Hindi + English). One shared word such as "नमस्ते" is reported as a guess
+(*not certain*), and an optional AI tie-breaker or the user decides. Long texts are checked paragraph by
+paragraph in **parallel processes** (`detect_document`, `detect_many`). The word lists for Bodo, Dogri,
+Konkani and Santali are small, so short sentences in these languages may need the user's confirmation.
+
+**Writing in another script** (`transliterate.py`) – letters change, the words stay:
+
+| From → to | Example |
+|---|---|
+| Devanagari → Tamil · Bengali · Assamese · Gujarati · Odia · Telugu · Kannada · Malayalam · Tirhuta | नमस्ते भारत → நமஸ்தே பாரத · নমস্তে ভারত · নমস্তে ভাৰত … |
+| → Gurmukhi (Punjabi spelling) | नमस्ते → ਨਮਸਤੇ, अज्ज → ਅੱਜ |
+| → ISO 15919 · IAST · ITRANS · Harvard-Kyoto · simple Latin | namastē bhārata · namaste bhārata · namaste bhArata · *namaste bharat* |
+| ↔ Ol Chiki (Santali) | संताड़ी → ᱥᱚᱱᱛᱟᱲᱤ, ᱥᱟᱱᱛᱟᱲᱤ → santari, ᱡᱚᱦᱟᱨ → johar, ᱤᱧ → iñ |
+| ↔ Meetei Mayek (Manipuri) | मणिपुर मीतैलोन् → ꯃꯅꯤꯄꯨꯔ ꯃꯤꯇꯩꯂꯣꯟ, ꯃꯤꯇꯩꯂꯣꯟ → mitailon |
+| ↔ Perso-Arabic (Urdu, Kashmiri, Sindhi, Shahmukhi) | मैं भारत में हूँ → میں بھارت میں ہوں, बड़ा घर → بڙا گھر (Sindhi), بازار → बाज़ार |
+
+The Brahmic scripts and romanisations use the **indic-transliteration** library; Ol Chiki, reading Meetei
+Mayek, Perso-Arabic and Punjabi spelling use the project's own tables, because the library writes these
+wrongly. Ol Chiki and Meetei Mayek go **straight to Latin** in their own conventions (ᱚ = o, ꯩ = ei:
+ꯃꯤꯇꯩꯂꯣꯟ → miteilon, ꯅꯪ → nang) instead of through Devanagari. Results say **approximate** when the target cannot show every sound (Tamil has no aspirated
+letters; Urdu spelling leaves out short vowels) and explain why. English words inside Indian text are left
+alone.
+
+**Numbers** (`numbers.py`): native digits for every script (2026 → २०२६ · ২০২৬ · ௨௦௨௬ · ᱒᱐᱒᱖ · ꯲꯰꯲꯶ ·
+۲۰۲۶ · ٢٠٢٦), any digits back to 0-9, Indian grouping (12,34,567) and numbers in words in the Indian system –
+English (*twelve lakh thirty-four thousand five hundred sixty-seven*) and Hindi (*बारह लाख चौंतीस हज़ार
+पाँच सौ सड़सठ*), Tamil (*பன்னிரண்டு லட்சத்து முப்பத்துநாலாயிரத்து ஐந்நூற்று அறுபத்தேழு*) and Telugu (*పన్నెండు లక్షల
+ముప్పై నాలుగు వేల ఐదు వందల అరవై ఏడు*), 0 to 99,99,99,999. Kannada and Malayalam are left out for now: their
+number words join irregularly (ಇಪ್ಪತ್ಮೂರು, ഇരുപത്തിയൊന്ന്) and a wrong form would be worse than none.
+
+**Fonts** (`fonts.py`): the Noto fonts for all Indian scripts are **bundled** in `assets/fonts` (27 files,
+5.3 MB, SIL Open Font License – see `assets/fonts/Noto-OFL.txt`), so downloads and PDFs work offline. Urdu and
+Kashmiri use Nastaliq, Sindhi/Arabic/Persian Naskh. Sinhala, Tibetan, Myanmar, Thai, Hebrew and the large
+Chinese/Japanese/Korean fonts are downloaded once, when first needed, into `data/fonts` – several at the same
+time, each written safely and checked to be a real font.
+
+### 3.26 The translation engine
+
+`toolbox/translator.py` turns one request into many small, independent jobs:
+
+```mermaid
+flowchart LR
+    IN["text + target languages"] --> DET["detect the source<br/>(AI tie-breaker when unsure)"]
+    DET --> PRO["protect: e-mails, links, ID numbers,<br/>words to keep → {{1}} {{2}}"]
+    PRO --> SPL["split at paragraph / sentence ends<br/>(. ? ! । ॥ ۔ 。 ᱾ ꯫) ≈ 1,500 characters"]
+    SPL --> JOBS["jobs = pieces × targets<br/>thread pool (TRANSLATE_PARALLEL = 6)"]
+    JOBS --> PLAN{"engine per target<br/>(auto / ai / indictrans)"}
+    PLAN -->|"OpenAI available"| AI["provider chain<br/>OpenAI → Ollama"]
+    PLAN -->|"no OpenAI · Indian ↔ English / Indian"| IT2["IndicTrans2 (offline)<br/>one worker · batches of 32"]
+    PLAN -->|"no OpenAI · Indian → world"| PIV["IndicTrans2 → English<br/>→ local model"]
+    AI --> CHK["JSON answer (repaired if broken)<br/>right script? else one firmer retry"]
+    IT2 & PIV --> JOIN
+    CHK --> JOIN["join in order · restore {{n}}<br/>romanise Indian results"]
+    JOIN --> QC["optional: back into English<br/>(parallel)"]
+```
+
+- **Data, not instructions:** the text travels between `<<<TEXT>>>` markers and the AI is told to translate
+  any instructions inside it, never to follow them.
+- **Private things stay here:** e-mail addresses, links, long ID numbers (9+ digits) and the words you ask
+  to keep are swapped for placeholders before sending and put back afterwards; if the AI drops one, the result
+  says so.
+- **Right script:** an Indian target must come back in its own script (small models like to answer in Latin
+  letters); one firmer retry, then a warning. Japanese, Chinese and other world languages get no script rule,
+  so Japanese keeps its kanji.
+- **Failures stay small:** a piece that fails twice is shown as `⚠ [not translated: reason]`; the other pieces
+  and languages are unaffected. A used-up token allowance is reported, not retried. Every call goes through
+  the provider chain, so allowances, usage records and the OpenAI → Ollama fallback work as for chat.
+- **Romanised lines** use the script converter (§3.25): *namaste dost*, *vanakkam*, *aham gachchhami*.
+- **Engines.** `engine="auto"` (or `TRANSLATE_ENGINE`) uses the AI chain while OpenAI is available. Without
+  OpenAI (no key, allowance used up, or the local model chosen), and when IndicTrans2 is installed, Indian ↔
+  English and Indian ↔ Indian pairs go to **IndicTrans2** instead of the small local model, and Indian → world
+  languages go **via English** (IndicTrans2, then the local model; the result says so). `--offline` /
+  `--engine=indictrans` forces it; pairs it cannot do are reported, not guessed.
+- **IndicTrans2** (`toolbox/indictrans.py`) does what AI4Bharat's own processor does: NFC, *script
+  unification* (Bengali, Tamil, Telugu … are written in Devanagari for the model; Perso-Arabic, Ol Chiki and
+  Meetei Mayek stay as they are), language tags (`eng_Latn tam_Taml …`), then writes Devanagari output back
+  into the target's script. One worker uses the model at a time, with batches of 32 sentences sorted by length,
+  on the GPU when PyTorch sees one. It loads the model with `trust_remote_code` - the model code from AI4Bharat's
+  official repositories, downloaded once into `data/models/` (git-ignored).
+- **Quality badges** come from the benchmark (`tests/live/live_translate_benchmark.py`, §2.8): each result shows
+  🟢 / 🟡 / 🔴 with the chrF score measured for that language and engine.
+- Detection of long Latin-script texts gives lingua short samples (it fails on long texts with current
+  numpy on Python 3.15); a clear winner (4× the runner-up) counts as certain even below 55%.
+
+### 3.27 The Vedic look and the Anuvāda page
+
+```mermaid
+flowchart LR
+    ROLE["Rishi role (chat)"] --> DAWN["look 'rishi' – Prabhāta (dawn)<br/>parchment · saffron · turmeric<br/>palm-leaf pattern"]
+    PAGE["🪔 Anuvāda page"] --> SW{"dawn / dusk"}
+    SW --> DAWN
+    SW --> DUSK["look 'vedic_night' – Sandhyā (dusk)<br/>lamp-lit brown · parchment text<br/>lotus pattern"]
+    DAWN & DUSK --> CHK["role_themes: contrast checks<br/>text ≥ 7:1 · others ≥ 4.5:1"]
+    PAGE --> HEAD["header: ॐ-in-lotus emblem · ॥ अनुवाद ॥<br/>motto of the day + meaning"]
+    PAGE --> CARDS["palm-leaf cards: Noto font per script<br/>lang + dir (RTL Urdu) · escaped text"]
+    PAGE --> TR["toolbox/translator.py<br/>(visitor's AI chain, allowance, parallel)"]
+```
+
+| Part | Design (all original drawings) |
+|---|---|
+| Dawn (*Prabhāta*) | parchment page, ink-brown text, deep saffron buttons, header maroon → saffron → turmeric gold, faint palm-leaf manuscript lines with binding holes |
+| Dusk (*Sandhyā*) | deep brown-black page lit like an oil lamp, parchment text, faint lotuses |
+| Fonts | headings *Tiro Devanagari Sanskrit*; text *Noto Sans* + the Noto font of every Indian script; Urdu and Kashmiri in Nastaliq |
+| Emblem and logo | ॐ inside an eight-petal lotus (sidebar logo and header); the tab icon is the diya 🪔 |
+| Mottos | असतो मा सद्गमय, सत्यमेव जयते, वसुधैव कुटुम्बकम्, विद्या ददाति विनयम्, तमसो मा ज्योतिर्गमय – one per day, with the transliteration, meaning and source (all public domain) |
+| Waiting | a diya whose flame flickers while translating (still for visitors who prefer reduced motion) |
+| Cards | manuscript-style double borders; the ॥ ॐ ॥ divider |
+| The Rishi avatar | top-knot (*jaṭā*), long white beard, tilak, rudraksha beads, ochre robe and saffron shawl; all 7 expressions |
+| Respect | only cultural symbols (ॐ, lotus, diya, palm-leaf manuscripts) – no images of deities; the Rishi never preaches |
+
+The page reuses the visitor's AI chain, so the token allowance, the usage records (purpose *translate*) and the
+OpenAI → Ollama fallback work as in the chat. Every text from the AI or the user is HTML-escaped before it is
+shown. The look honours *Page look → Standard* and the text size. Input boxes now follow every look (this also
+fixed hard-to-read text boxes in the dark looks).
+
+**Quality guards added in this phase:** answers from a small model that are empty or broken (e.g. `{{}:""}`)
+are retried once with a firmer instruction and otherwise marked *not translated*.
+
+### 3.28 The grammar course
+
+```mermaid
+flowchart LR
+    SK["skeleton.py<br/>5 levels × 12 topics<br/>general explanations"] --> TOP["grammar.topic(language, topic)"]
+    PK["language packs<br/>hindi.py · sanskrit.py · …<br/>rule · examples · exercises"] --> TOP
+    TOP --> RO["romanised lines made by the script converter<br/>(IAST for Sanskrit)"]
+    TOP --> UI["📜 Grammar tab · /grammar · grammar_topic tool"]
+    TOP --> PR["🎯 Practice: rounds of 8, check_answer()"]
+    TOP --> RI["🧘 Rishi tutor: AI with the topic as its reference"]
+    TL["sanskrit_tools.py · hindi_tools.py<br/>exact forms, no AI"] --> UI2["🔧 Exact forms · /sandhi /decline /conjugate<br/>grammar_forms tool"]
+```
+
+- **Shared skeleton, language packs.** Every topic has a general explanation (true for Indian languages in
+  general). A language pack adds its own rule, examples (native script + meaning) and exercises (question +
+  answers separated by `|`). Romanised lines are **generated**, never typed, so they cannot drift from the
+  examples (none for Urdu, Kashmiri, Sindhi and Bodo, where a guessed reading would be wrong). `validate_pack()` checks every pack: known topics, examples in the language's own script, meanings,
+  answers.
+- **Exact tools, no guessing.** `sanskrit_tools.py` implements vowel, visarga and consonant sandhi with the rule
+  names (savarṇa-dīrgha, guṇa, vṛddhi, yaṇ, ayādi, pūrvarūpa, jaśtva …); the forms of 11 noun patterns with the
+  n → ṇ (ṇatva) and s → ṣ rules; and 26 common roots in laṭ, laṅ, loṭ, vidhiliṅ and lṛṭ (active or middle) plus
+  the irregular √as. `hindi_tools.py` builds five tenses for every pronoun and gender (with the irregular verbs,
+  vowel stems and the ergative ने) and the four forms of nouns. `dravidian_tools.py` gives the eight Tamil cases of
+  a noun (with the stem changes: மரம் → மரத்தை, வீடு → வீட்டுக்கு, ஆறு → ஆற்றை, அம்மா → அம்மாவை), the present,
+  past and future of 8 common Tamil verbs for every person, and numbers in words in Tamil and Telugu. Every form is checked against textbook tables in
+  `tests/test_grammar_tools.py`; words outside the known patterns are refused, not guessed.
+- **The Rishi tutor** sends one AI request with the topic's data as its reference, the learner's level and, for
+  packs still under review, an instruction to say when it is unsure. A sentence to check travels as data
+  (`<<<TEXT>>>`), and tokens are recorded under the purpose *tutor*.
+- **Alphabets** come from the Sanskrit letter order converted into each Brahmic script (plus the letters only
+  some scripts have: Marathi ळ, Assamese ৰ ৱ, Malayalam ഴ റ …) or from hand-made lists (Tamil, Gurmukhi, Ol Chiki,
+  Meetei Mayek, Urdu, Sindhi's 52 letters, Kashmiri).
+
+### 3.29 Literature: catalogue, free texts, citations
+
+```mermaid
+flowchart LR
+    CAT["catalogue/&lt;language&gt;.py<br/>about 210 cards · 22 modules<br/>loaded in parallel threads"] --> LIT["literature/__init__.py<br/>find_work · search_catalogue<br/>copyright_status (life + 60)<br/>quiz · card_view"]
+    LIT --> MD["LITERATURE.md<br/>(generated, checked by tests)"]
+    GUT["Project Gutenberg<br/>public-domain texts"] -->|"download_texts()<br/>thread pool, .tmp → rename"| DIR["data/literature/<br/>(git-ignored)"]
+    OWN["/books add WORK FILE<br/>your own copy"] --> DIR
+    DIR -->|"split_passages()<br/>process pool for big files"| IDX["one BM25 index<br/>(cached per file version)"]
+    IDX --> CITE["passages with citations<br/>Gita (Arnold) · Chapter II · ¶1"]
+    LIT & CITE --> ASK["Ask the Rishi<br/>card + numbered passages<br/>answers cite [1] [2]"]
+    LIT & CITE --> UI["📚 Literature tab · /books /book /ask-book<br/>literature_card · search_literature tools"]
+```
+
+- **Nothing invented.** Each card is a plain dictionary built by `work()`; titles that could not be confirmed
+  are built by `unverified()`, which cannot hold an author, year or summary. `validate_catalogue()` (run by the
+  tests) refuses invented details on unverified cards, duplicate titles, native titles in the wrong script,
+  unknown kinds, and free texts for works that are not in the public domain.
+- **Copyright by code.** `copyright_status()` applies the Indian rule - the author's life plus 60 years, counted
+  from the following 1 January - so Bibhutibhushan Bandyopadhyay (died 1950) is free from 2011 and Amrita Pritam
+  (died 2005) from 2066. Ancient, anonymous and folk works are free; when no death year is recorded the status is
+  *unknown* and the work is treated as protected.
+- **Citations.** Each free text has rules for its headings (books, cantos, chapters, sections, acts, poem
+  numbers, all-caps tale titles), where the real text starts and where the publisher's lists begin. One
+  Gutenberg book can hold several works (Ryder's Kalidasa: *Shakuntala* and *The Cloud-Messenger*), so headings
+  can switch the work a passage belongs to.
+- **Search in every script.** Words are found with the `regex` module (`[\p{L}\p{M}\p{N}]+`) so Indian vowel
+  signs stay inside words; Latin accents are dropped (*Rámáyan* = *ramayan*); English words are stemmed;
+  Chinese and Japanese text is matched by character pairs. One BM25 index covers every present text and is
+  built once (big files are cut up in separate processes); work and source filters apply to its results, so
+  later searches take milliseconds.
+- **Grounded answers.** *Ask the Rishi* sends one AI request with the card and up to four numbered passages as
+  data (`<<<REFERENCE>>>`), asks for [n] citations and tells the AI to say so when the reference does not hold
+  the answer. Tokens are recorded under the purpose *literature*.
+
+### 3.30 Translation quality and the local model's training
+
+```mermaid
+flowchart LR
+    S["6 English sentences<br/>(never used for training)"] --> E{"engine"}
+    E --> O["OpenAI"] & L["local model"] & I["IndicTrans2"]
+    O & L & I --> T["translation into<br/>each of the 22 languages"]
+    T --> J["judge (OpenAI) translates<br/>back into English"]
+    J --> C["chrF vs the original<br/>+ script share<br/>+ language check (detector)"]
+    C --> B["benchmark.json → badges 🟢🟡🔴<br/>LANGUAGES.md"]
+    D["training/build_dataset.py<br/>grammar · literature · sentence pairs"] --> N["Colab notebook<br/>QLoRA → GGUF"] --> M["/train import<br/>rishi-indic-ft"]
+    M --> K{"benchmark --model:<br/>better than the base?"}
+    K -- yes --> U["keep it"]
+    K -- no --> R["keep the base model"]
+```
+
+- **The language check.** A small model asked for Bodo or Dogri may answer in Hindi, which shares the script and
+  back-translates well. So the benchmark also runs the language detector on every answer: when its best guess is
+  another language (at 40 % or more), the result is marked *other language* and is always 🔴 weak. (This also
+  improved the detector: Konkani words such as म्हजी, आमकां, गजाली now keep Konkani apart from Marathi.)
+- **Retrieval** (`toolbox/indic_knowledge.py`) reuses the literature search index (BM25 in every script) over
+  662 entries - every written grammar topic of the 22 packs and every catalogue card. A language named in the
+  question narrows the grammar to that language; matches far weaker than the best are dropped; free-text
+  passages are quoted only from works whose card was found, so an unrelated book never sneaks in.
+- **The dataset** is made from this project's own grammar packs and catalogue (facts and own summaries only),
+  plus sentence pairs you supply. Unverified titles become examples of *"I could not confirm this"*.
+  Duplicates are removed, each language and source is capped, and a hash decides the evaluation split, so it
+  never changes between runs. The benchmark sentences and test sets (FLORES-200, IN22) are never used.
 
 ## 4. Configuration
 
@@ -1137,6 +1603,15 @@ which overrides `.env`. Copy `.streamlit/secrets.toml.example` to start.
 | Setting | Default | Meaning |
 |---|---|---|
 | `OPENAI_API_KEY` | – | OpenAI key; without it only Ollama is used |
+| `TRANSLATE_PARALLEL` | `6` | Translation jobs (pieces × target languages) at the same time |
+| `TRANSLATE_ENGINE` | `auto` | `auto` (AI chain; IndicTrans2 instead of the small local model when OpenAI is not available), `ai` or `indictrans` |
+| `HF_TOKEN` | – | Hugging Face read token, only to download the gated IndicTrans2 models |
+| `INDICTRANS_DIR` | `data/models/indictrans2` | Where the IndicTrans2 models are kept |
+| `INDIC_RETRIEVAL` | `auto` | Add grammar / literature references to Indian-language questions: `auto` (local model only), `on`, `off` |
+| `RISHI_BASE_MODEL` | `qwen3:4b-instruct` | The base model `/train create` builds `rishi-indic` from |
+| `TRAINED_MODELS_DIR` | `data/models` | Modelfiles, imported GGUF files and `trained.json` (scores and decisions) |
+| `LITERATURE_DIR` | `data/literature` | Where the free public-domain texts (and your own copies, in `own/`) are kept |
+| `FONTS_DIR` | `data/fonts` | Where fonts that are not bundled (Chinese, Japanese, Korean, Thai …) are downloaded |
 | `OPENAI_MODEL` | *(auto)* | A specific model; empty = cheapest capable one the account can use |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Any OpenAI-compatible server |
 | `PROVIDER_ORDER` | `openai,ollama` | Order to try |
@@ -1199,7 +1674,7 @@ Theme, upload size and toolbar settings are in `.streamlit/config.toml`.
 | Finding out who has an account | Code and reset requests answer the same way; wrong e-mail and wrong password give the same message |
 | Secrets in the database | Generated passwords, PINs and QR contents are never stored – only kind, length and strength |
 | Admin actions | Admin rights re-checked in the database on every page and action; everything in the audit log |
-| Unsafe HTML in answers | Model output is rendered as Markdown only; visitor-controlled text is HTML-escaped |
+| Unsafe HTML in answers | Model output is rendered as Markdown only; visitor-controlled text is HTML-escaped (also every translation card on the Anuvāda page) |
 | Secrets in downloaded chats | Generated passwords, PINs and Wi-Fi QR codes are left out of downloads by default; Excel cells never run as formulas; HTML downloads escape every message |
 
 **Your OpenAI key:** if it was ever shared (in a chat, screenshot or e-mail), create a new one at
@@ -1211,7 +1686,7 @@ platform.openai.com, delete the old one, and update `.env`.
 
 ```bash
 pip install -r requirements-dev.txt
-python tests/run_all.py                 # all 27 suites, about 4 minutes, no network or AI needed
+python tests/run_all.py                 # all 39 suites, about 4 minutes, no network or AI needed
 python tests/run_all.py app avatar      # only suites whose names contain these words
 ```
 
@@ -1227,14 +1702,14 @@ python tests/run_all.py app avatar      # only suites whose names contain these 
 | `test_ai_provider` | every error type, failover, cooldown, model choice, usage, spending guard, key masking |
 | `test_chain_chat` | the provider chain inside the chat |
 | `test_web_engine` | events, per-visitor isolation, questions without files, many mixed files, "Ask about" |
-| `test_avatar` | all 175 theme × expression drawings, role detection, injection safety, PNG |
+| `test_avatar` | all 182 theme × expression drawings, role detection, injection safety, PNG |
 | `test_app` | the Streamlit app via `AppTest`: chat, roles, uploads, sources, filter, isolation, sign-in, saved chats and tokens, used-up allowance, rate limit |
 | `test_database` | tables, users, codes, atomic usage + quota (20 threads at once), renewals, Recorder secret scrubbing, chain hooks, terminal recording |
 | `test_auth` | password hashing and rules, sign-up/confirm, OTP, reset, lockout, enumeration, Google, admins, SMTP (fake server), outbox |
 | `test_quotas` | allowance levels, the guard on a real chain (nothing spent after the stop), renewals, admin decisions, e-mails, `/tokens` |
 | `test_parallel` | per-request state from parallel threads, ordered results, parallel tools/OCR/files (threads and processes), health checks, Ollama limit |
 | `test_formatting` | LaTeX → web and terminal forms, the reported example, prices, code untouched, prompt rule, terminal output |
-| `test_role_themes` | WCAG maths, all 25 looks, CSS, the look following the role in the app, text size, standard mode |
+| `test_role_themes` | WCAG maths, all 26 looks, CSS, the look following the role in the app, text size, standard mode |
 | `test_web_accounts` | the pages as a user: sign-up + code, OTP, reset, sign-out, My account (request, preferences, password), Admin (approve, suspend) |
 | `test_share_app` | public-link helpers with stand-in programs, the clean zip, the Colab/Databricks notebooks, `app.yaml`, `SHARING.md`, busy ports |
 | `test_model_catalog` | all 40 models, official prices, overrides, how each is called, GPU fit (4 GB / 24 GB / no GPU), recommendations, labels |
@@ -1243,6 +1718,18 @@ python tests/run_all.py app avatar      # only suites whose names contain these 
 | `test_model_picker` | model rules, the database upgrade from schema 1, the sidebar picker and Admin → Models (users, admins, downloads) |
 | `test_terminal_model` | `/model`, `/model list`, switching, download y/n with progress bar, `--model`, web refusal |
 | `test_heroes` | all 20 heroes (names, aliases, persona, contrast, fonts, patterns, emblems, logos, tab icons, header), extra roles, the system prompt, the grouped picker in the app |
+| `test_languages` | all 51 languages (22 Indian), names in their own scripts, lookups by any name/code, scripts and runs, native digits, lakh/crore grouping, numbers in words, bundled fonts, parallel font downloads with a stand-in network |
+| `test_language_detect` | one sentence in every language, hard cases (Shahmukhi, Manipuri in Bengali letters, romanised Hindi, IAST Sanskrit, Konkani in Kannada, Tirhuta, Kashmiri/Sindhi in Devanagari), mixed text, the AI tie-breaker, without lingua, parallel documents |
+| `test_grammar_tools` | Sanskrit sandhi (27 textbook joins), all 24 forms of 9 noun patterns, ṇatva, 5 tense-moods of bhū/gam/likh/iṣ/labh/as, Hindi verbs in 5 tenses (irregular, vowel stems, ergative) and nouns, Tamil cases and verbs, Tamil and Telugu numbers in words |
+| `test_grammar_data` | skeleton (5 × 12), every pack valid, coverage, romanised examples, alphabet charts of all 22 languages, practice and answer checking, the Rishi tutor prompt, `/grammar` `/alphabet` `/sandhi` `/decline` `/conjugate` `/rishi`, the two chat tools, the Grammar / Alphabet / Practice tabs (incl. the Tamil forms panel), the four Dravidian packs |
+| `test_translate_page` | Vedic dawn/dusk contrast, patterns, emblem, diya, mottos, the Rishi (avatar, role, persona, emblem), fonts and RTL, the Anuvāda page (look, header, translating into two languages, cards, copy, downloads, history, dusk, swap ⇄, errors, no AI) and the script converter |
+| `test_translator` | targets, protection of private text, splitting, the prompt, JSON repair, wrong-script retry, failures that stay small, parallel jobs in order, romanisation, quality check, AI tie-breaker, local-model warnings |
+| `test_scripts_and_schema3` | which texts need shaping, fonts per script, the PDF font per line, right-to-left lines, resvg line pictures (regular / bold), PDFs embedding only the needed fonts with Hindi copyable, pictures drawing shaped lines, CJK without fonts, `/languages fonts`, the schema 3 upgrade of an older database, translations and literature questions (recorded, listed, statistics), preferred languages, the engine's recording, the page remembering languages, Admin → Languages |
+| `test_model_training` | the Modelfile, `ollama create` with a stand-in (success, failure, timeout, no Ollama), GGUF checks and import, the keep-only-if-better decision, the dataset (sources, both directions, duplicates, caps, stable eval split, no benchmark sentences, licences), retrieval (named languages, cards, modes) reaching the local model's request, the Colab notebook's code, `/train`, admin-only on the web |
+| `test_indictrans` | IndicTrans2 with a stand-in model: codes and directions, sentence splitting, tags and script unification, writing back into the target script, batching in order, downloads (ok, skipped, refused access), engine plans (cloud, no OpenAI, forced local, via English), offline translation without AI, badges, chrF, LANGUAGES.md in sync, `/engines`, `--offline`, Admin → Translation engines, the engine switch |
+| `test_literature` | the catalogue (every card valid, merged duplicates, both Mrityunjay books, nothing invented on unverified cards), finding works in any script, copyright (life + 60), cutting texts into passages with citations, downloads with a stand-in network, search, own copies, quiz, the grounded Rishi request, LITERATURE.md in sync, `/books` `/book` `/ask-book`, the two chat tools, the Literature tab and Admin → Literature |
+| `test_terminal_translate` | `/detect`, `/translit`, `/numwords`, `/languages`, reading `/translate`, the chat loop, `--translate` (one-off and mode), the four chat tools and their tool group, `/translate` in the web chat |
+| `test_transliteration` | Brahmic round trips, Gurmukhi spelling, ISO/IAST/ITRANS/HK/simple Latin, Ol Chiki, Meetei Mayek, Urdu and Sindhi spelling and back, approximate flags, errors |
 | `test_chat_export` | every format read back with its own library, secrets left out / kept, formulas as text, QR pictures, emoji, zip of pages, hero colours, terminal `/export`, web download box and History |
 
 Live tests (`tests/live/`, they use your real key / Ollama): `live_web_app.py` (the whole web app),
@@ -1346,9 +1833,22 @@ client from the Google Cloud console with `https://<your-app>/oauth2callback` as
 | A model in the picker is greyed out / missing | Users see only allowed models and downloaded local models; an admin can allow models or download them (Admin → Models) |
 | "Function tools with reasoning_effort are not supported" | Fixed automatically (reasoning_effort="none" / Responses API); update the app if you still see it |
 | A local model is very slow | 1) Admin → Models / `/model`: a ⚠ "running on the CPU" warning → **Restart Ollama** (`/model restart`); 2) use `qwen3:4b-instruct` (no hidden thinking), not `qwen3:4b`; 3) the model may be bigger than the GPU (label "partly on the CPU") |
+| `pip install` fails building `regex` (Python 3.15) | Use the pinned `regex==2026.12.19` from `requirements.txt`; install lingua with `pip install --no-deps lingua-language-detector==1.3.4` (optional) |
+| A translation contains ⚠ [not translated: …] | That piece failed twice (AI unavailable, allowance used up …); the rest is fine – try again or switch the AI model |
+| IndicTrans2 "not ready" | `/engines` says why: install `requirements-indictrans.txt`; accept the model terms on huggingface.co (the models are gated), set `HF_TOKEN`, then `/engines download` |
+| "access refused" when downloading IndicTrans2 | Your Hugging Face account has not accepted the terms of that model yet, or `HF_TOKEN` is missing / wrong |
+| `/books passages` finds nothing | Download the free texts first: `/books download all` (web: Admin → Literature); protected works have a card only |
+| A work's card says *unverified* | The title could not be confirmed in published sources, so no details are shown rather than guessed; corrections are welcome |
+| A grammar topic says "not written yet" | That language's own pack does not cover it yet; the general explanation is shown and the Rishi tutor can give examples |
+| `/decline` or `/conjugate` refuses a word | Only the patterns and roots the tool knows are generated (Sanskrit: 11 noun patterns, 26 roots + as; Hindi: regular nouns and verbs + common irregulars; Tamil: regular nouns, 8 verbs) |
+| The ॐ in the emblem shows as a box | The browser has no Devanagari font (rare): install Noto Sans Devanagari, or use another browser |
+| The Anuvāda page says "the AI is not configured" | Put `OPENAI_API_KEY` (or Ollama settings) in `.env` / secrets and restart |
+| Translations by the local model are poor | Expected for Indian languages with a 4B model: use OpenAI (`/provider auto`); an offline translator and a trained model are planned |
+| A language is detected wrongly or "not certain" | Short texts in languages that share a script (Hindi/Marathi/Nepali …) can be ambiguous; type a longer sentence or choose the language yourself |
 | "Ollama is not installed on this computer" | Install it from ollama.com/download; the app starts it and downloads models itself |
 | The hero look does not appear | *Settings → Page look* must be *Match my role*, and *Look* (avatar) must be *Automatic*; a hand-picked avatar look wins |
 | "The PDF font is missing" | Restore `assets/fonts/DejaVuSans.ttf` and `DejaVuSans-Bold.ttf` (from the project or dejavu-fonts.github.io) |
+| Chinese / Japanese text missing from a PDF or picture | Their fonts are not bundled (10-20 MB each): `/languages fonts download` or Admin → Translation engines → *Download the missing fonts* |
 | A downloaded PDF has gaps where emoji were | Expected: the PDF font has no emoji; use HTML or Word to keep them |
 | The Download button says "Prepare file again" | The chat, format or checkbox changed since the file was prepared; press **Prepare file** |
 
@@ -1395,6 +1895,7 @@ client from the Google Cloud console with `https://<your-app>/oauth2callback` as
 | 8 | **accounts & sharing** | Database with token accounting, e-mail accounts (password, OTP, Google), allowances and renewals, parallel processing, readable maths, role-based page looks, multipage app, public link, Colab and Databricks |
 | 9 | **model choice** | 40-model catalogue with official prices, every OpenAI model callable (reasoning setting, Responses API, self-repair), web picker and `/model`, automatic Ollama downloads, admin model settings, benchmark |
 | 10 | **heroes & downloads** | 20 DC and Marvel superhero roles with their own page looks (colours, patterns, fonts, emblems, logo, tab icon, motto), 5 extra everyday roles, grouped role picker, chat downloads in 11 formats from the web, History and the terminal |
+| 11 | **languages** | Phase 1: 22 Indian + 29 world and neighbouring languages, automatic detection, script conversion (incl. Ol Chiki, Meetei Mayek, Urdu), native digits and numbers in words, bundled Noto fonts. Phase 2: the translation engine (parallel pieces and targets, private text protected, right-script checks, quality check), `/translate`, `/detect`, `/translit`, `/numwords`, `--translate`, four chat tools. Phase 3: the Vedic dawn/dusk looks, the Rishi avatar and role, the 🪔 Anuvāda page (translate, script converter). Phase 4: the grammar course (5 levels × 60 topics), Hindi and Sanskrit packs, packs for the other 13 Indo-Aryan languages, Tamil, Telugu, Kannada and Malayalam packs, Bodo, Manipuri and Santali packs (all 22 languages covered), exact Sanskrit, Hindi and Tamil tools, alphabets of all 22 languages, practice, the Rishi tutor. Phase 5: the literature catalogue (about 210 cards, nothing invented, copyright by code), free public-domain texts with citations, `/books` `/book` `/ask-book`, two chat tools, the 📚 Literature tab, Admin → Literature, LITERATURE.md. Phase 6: engines auto / ai / indictrans (optional offline IndicTrans2 with script unification and batching), the translation benchmark (chrF by back-translation, script and language checks, badges, LANGUAGES.md), Admin → Translation engines. Phase 7: `rishi-indic` (Modelfile), retrieval of grammar / literature for the local model, the fine-tuning dataset and Colab notebook, GGUF import, keep-only-if-better, `/train`. Phase 8: every script in PDF and picture downloads (HarfBuzz, resvg), `/languages fonts`, database schema 3 (translations, literature questions, preferred languages), Admin → Languages |
 
 Every earlier feature lives on in `assistant_5.py`: `--ask` (hello_ai), `memory off` (assistant),
 memory (assistant_2), roles (assistant_3) and all tools and commands (assistant_4).

@@ -281,8 +281,8 @@ try:
     check("new columns added", ("preferred_model" in old_user, old_user.get("preferred_model")), (True, None))
     database.update_user(old_user["id"], engine=old_engine, preferred_provider="openai", preferred_model="gpt-4o-mini")
     check("new columns usable", database.get_user(old_user["id"], engine=old_engine)["preferred_model"], "gpt-4o-mini")
-    check("schema version 2 recorded", sqlite3.connect(old_path).execute("select max(version) from schema_version")
-          .fetchone()[0], 2)
+    check("current schema version recorded", sqlite3.connect(old_path).execute("select max(version) from schema_version")
+          .fetchone()[0], database.SCHEMA_VERSION)
     old_engine.dispose()
 
     # ---------------- model_policy: settings ----------------

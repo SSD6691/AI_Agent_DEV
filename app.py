@@ -16,6 +16,9 @@ Pages (st.navigation, top bar):
     - Chat           (this file, chat_page)   - the assistant itself (described below).
     - Chat sidebar "🧠 AI model" (webui/models.py): Automatic / OpenAI / Ollama and the model, with
                                                prices, sizes and GPU fit; admins download local models.
+    - Anuvāda        (app_pages/translate.py) - translation between the 22 Indian languages, English and world
+                                               languages, language detection and script conversion, in the
+                                               Vedic look (dawn / dusk).
     - My account     (app_pages/account.py)   - token allowance and usage, renewal requests,
                                                profile and look preferences, password, history.
     - Admin          (app_pages/admin.py)     - admins only: usage dashboard, renewal approvals,
@@ -774,6 +777,12 @@ def command_allowed(text):
         return False, "Choose the AI model in the sidebar (🧠 AI model)."
     if word == "/export":
         return False, "Use ⬇️ Download chat in the sidebar to download the chat."
+    if word == "/train" and len(words) > 1 and not st.session_state.admin:
+        return False, "Training and importing models on the server needs an admin account."
+    if word == "/engines" and len(words) > 1 and not st.session_state.admin:
+        return False, "Downloading translation models on the server needs an admin account (Admin → Translation engines)."
+    if word == "/books" and len(words) > 1 and words[1].lower() in ("download", "add") and not st.session_state.admin:
+        return False, "Downloading texts on the server needs an admin account (Admin → Literature)."
     if word == "/learn" and not st.session_state.admin:
         return False, "Teaching the assistant new tools needs an admin account."
     return True, ""
@@ -911,6 +920,21 @@ def handle_command_message(text):
     try:
         if word == "/learn":
             start_learning(text.partition(" ")[2].strip() or None)
+            return
+        if word in ("/translate", "/tr"):
+            if ss.chain is None:
+                raise a5.CommandError("The AI is not configured on this server.")
+            add_reply(run_engine(a5.translate_command, ss.chain, text, True))
+            return
+        if word == "/rishi":
+            if ss.chain is None:
+                raise a5.CommandError("The AI is not configured on this server.")
+            add_reply(format_ai_reply(run_engine(a5.rishi_command, ss.chain, text)))
+            return
+        if word == "/ask-book":
+            if ss.chain is None:
+                raise a5.CommandError("The AI is not configured on this server.")
+            add_reply(format_ai_reply(run_engine(a5.ask_book_command, ss.chain, text)))
             return
         if word in ("/summary", "/ask"):
             if ss.chain is None:
@@ -1415,7 +1439,8 @@ def sync_google_sign_in():
 
 def build_pages():
     """
-    The pages this visitor may open: Sign in (signed out), or Chat, My account and - for admins - Admin.
+    The pages this visitor may open: Sign in (signed out), or Chat, Anuvāda (translation), My account and -
+    for admins - Admin.
 
     Inputs:
         None.
@@ -1429,6 +1454,9 @@ def build_pages():
                              "or reset a forgotten password.")]
     pages = [st.Page(chat_page, title="Chat", icon=":material/chat:", default=True,
                      help="Talk to the assistant: questions, maths, time, passwords, QR codes and your own files."),
+             st.Page("app_pages/translate.py", title="Anuvāda", icon="🪔",
+                     help="Translate between the 22 Indian languages, English, Russian, Chinese, Japanese, French and "
+                          "more; detect languages and change scripts. In the Vedic look."),
              st.Page("app_pages/account.py", title="My account", icon=":material/account_circle:",
                      help="Your token allowance and usage, requests for more tokens, profile, look, password "
                           "and earlier conversations.")]

@@ -241,6 +241,12 @@ def role_emblem_svg(theme_key, size=96):
     Returns:
         str: SVG text.
     """
+    if theme_key == "rishi":                            # the Rishi: the Vedic emblem (OM in a lotus)
+        try:
+            from toolbox import vedic_theme
+            return vedic_theme.emblem_svg(size)
+        except Exception:
+            pass
     theme = avatar.THEMES.get(theme_key, avatar.THEMES["assistant"])
     look = role_themes.get_theme(theme_key)
     emoji = html.escape(theme.get("emoji", "🤖"))

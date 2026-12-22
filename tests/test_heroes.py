@@ -3,7 +3,7 @@ tests/test_heroes.py
 
 Tests for the superhero roles and their looks:
   - toolbox/personas.py: 20 heroes (10 DC, 10 Marvel), name matching ("spiderman", "Captain America"),
-    role texts, the persona instruction (tone only - tools and facts unchanged), the 5 extra everyday roles,
+    role texts, the persona instruction (tone only - tools and facts unchanged), the 6 extra everyday roles (incl. the Rishi),
     avatar theme and outfit colour per hero, the printable role list
   - toolbox/hero_themes.py: every hero look passes the contrast rules, has its own fonts, pattern and corner
     style; emblems and logos are valid SVG; tab icons, header title and tagline; logo PNG
@@ -177,7 +177,7 @@ try:
     check("no persona for plain roles", personas.persona_instruction("a chef"), "")
     check("hero avatar theme", personas.avatar_theme_for("Thor (Marvel superhero)"), "superhero")
     check("plain role avatar theme", personas.avatar_theme_for("a chef"), None)
-    check("5 extra everyday roles", len(personas.EXTRA_ROLES), 5)
+    check("6 extra everyday roles (incl. the Rishi)", len(personas.EXTRA_ROLES), 6)
     for key, (label, emoji, text, theme) in personas.EXTRA_ROLES.items():
         check(f"{key}: theme exists", theme in avatar.THEMES, True)
         check(f"{key}: avatar theme from text", personas.avatar_theme_for(text), theme)

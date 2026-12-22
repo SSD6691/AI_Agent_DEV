@@ -72,6 +72,13 @@ Quick commands (no AI needed, instant): /calc /math /time /convert /password
 /passphrase /strength /dice /files /refresh /read /search /image /pin /passcode
 /pattern /qr /wifi /privacy /learned.  AI commands: /summary <file>
 /ask <file> <question>  /learn [description].
+Languages: /translate to LANGUAGE TEXT (22 Indian languages, English, Russian,
+Chinese, Japanese, French and more; the source language is detected), /detect,
+/translit (change the script), /numwords, /languages; --translate LANGUAGE starts
+a translation mode. Translations go through toolbox/translator.py in parallel.
+Grammar: /grammar /alphabet /sandhi /decline /conjugate /rishi. Literature:
+/books, /book TITLE, /ask-book TITLE :: QUESTION (toolbox/literature: about 210
+works, free public-domain texts with citations).
 /export FORMAT saves the chat (docx pdf xlsx pptx html md txt csv json png jpeg)
 in Output_Files; generated passwords and PINs are left out unless you add --with-secrets.
 Roles: "roles" lists them, "role batman" / --role spiderman plays a superhero (tone only).
@@ -124,9 +131,18 @@ from openai import OpenAI, APIConnectionError, APIStatusError, APITimeoutError, 
 
 try:
     from toolbox import (activity, ai_provider, calculator, chat_export, database, dice, document_reader,
-                         document_search,
+                         document_search, translator,
                          formatting, image_reader, model_catalog, model_policy, ollama_manager, parallel,
                          password_generator, personas, quotas, tool_learning, world_clock, ToolboxError)
+    from toolbox import languages as language_registry
+    from toolbox.languages import LANGUAGES as LANGUAGE_TABLE
+    from toolbox.languages import detect as language_detect, numbers as language_numbers
+    from toolbox.languages import transliterate as transliteration
+    from toolbox.languages.scripts import SCRIPTS as SCRIPT_TABLE
+    from toolbox.languages import grammar
+    from toolbox.languages.grammar import alphabet as grammar_alphabet, dravidian_tools, hindi_tools, sanskrit_tools
+    from toolbox import indic_knowledge, indictrans, literature, model_training
+    from toolbox.literature import texts as literature_texts
     TOOLBOX_IMPORT_ERROR = None
 except ImportError as import_error:   # toolbox folder or one of its libraries missing
     TOOLBOX_IMPORT_ERROR = import_error
@@ -1717,7 +1733,10 @@ GROUP_INSTRUCTIONS["learned"] = (
     "use one when it fits, and trust its result.")
 
 ALL_ABILITIES = ("Your abilities (their tools are given when relevant): maths, world time, passwords/PINs/QR "
-                 "codes, dice, reading the user's files in the Input_Files folder, and tools learned earlier.")
+                 "codes, dice, reading the user's files in the Input_Files folder, translation between the 22 "
+                 "Indian languages, English and world languages, language detection, changing scripts, grammar of "
+                 "the Indian languages, Indian literature (a catalogue of about 210 works and free texts with "
+                 "citations), and tools learned earlier.")
 
 WELCOME_REQUEST = (
     "Greet the user for the first time, fully in your role. Write a warm, friendly welcome message that: "
@@ -2699,6 +2718,8 @@ def describe_tool_use(name, args, result):
     Returns:
         str: One line describing the tool use.
     """
+    if name in LANGUAGE_TOOLS and "error" not in result:
+        return _describe_language_tool(name, args, result)
     if name.startswith(LEARNED_PREFIX):
         outcome = f"error: {result['error']}" if "error" in result else _shorten(
             {key: value for key, value in result.items() if key != "tool"})
@@ -2751,6 +2772,34 @@ def auto_context(text):
     return wrap_file_text(protect(found["context"])), [source["citation"] for source in found["sources"]]
 
 
+def add_indic_knowledge(history, user_index, user_text):
+    """
+    Retrieval for Indian-language questions (level 2 of the local model's training): add the best grammar
+    topics, literature cards and free-text passages to the request, with citations [K1] [K2] ...
+
+    Inputs:
+        history (list):   The chat messages (changed in place, for this request only).
+        user_index (int): The position of the user's message.
+        user_text (str):  The question as typed.
+
+    Returns:
+        list[str]: The citations added ([] when nothing relevant was found or retrieval failed).
+    """
+    try:
+        block, citations = indic_knowledge.context_block(user_text)
+    except Exception as error:                       # retrieval is a help, never a reason to fail
+        emit("info", f"   [🌏 knowledge: not available ({type(error).__name__})]")
+        return []
+    if not block:
+        return []
+    STATE["last_used_tools"] = True
+    emit("knowledge", f"   [🌏 knowledge: {len(citations)} reference(s): {'; '.join(citations)}]",
+         {"sources": citations})
+    current = history[user_index]["content"]
+    history[user_index] = {"role": "user", "content": f"{current}\n\n{block}"}
+    return citations
+
+
 def get_ai_reply(client, model, history, role, user_text):
     """
     Get the AI's answer to the newest user message: choose tool groups, add file
@@ -2800,6 +2849,8 @@ def get_ai_reply(client, model, history, role, user_text):
             history[user_index] = {"role": "user", "content": (
                 f"{user_text}\n\n{passages}\nAnswer from this material when it is relevant and mention the "
                 f"source. If it does not answer the question, you may use the file tools.")}
+    if "languages" in groups and indic_knowledge.wanted(client):
+        add_indic_knowledge(history, user_index, user_text)
     schemas = learned + tool_schemas(groups)
     reply = None
     try:
@@ -2888,6 +2939,56 @@ def run_tool_calls(calls):
             finished.append(({}, {"error": f"Unexpected error in '{call.function.name}': "
                                            f"{type(value).__name__}: {value}"}, 0, []))
     return finished
+
+
+def save_translation(result, source_text, channel):
+    """
+    Record a translation in the database (schema 3: translations) for the current user - never fails.
+
+    Inputs:
+        result (dict):      translator.translate() result.
+        source_text (str):  The original text.
+        channel (str):      "terminal", "web" or "chat".
+
+    Returns:
+        int | None: The row id, or None when there is no database or it failed.
+    """
+    recorder = STATE.get("recorder")
+    if recorder is None or not getattr(recorder, "user_id", None):
+        return None
+    try:
+        engines = sorted({engine for entry in result["results"] for engine in entry["engines"]})
+        try:
+            result_text = translator.format_result(result)
+        except Exception:                            # unusual result shape: keep the plain translations
+            result_text = "\n".join(f"{entry.get('target')}: {entry.get('text', '')}" for entry in result["results"])
+        return record_safely(database.record_translation, recorder.user_id, channel, result["source"].get("language"),
+                             [entry["target"] for entry in result["results"]], engines, len(source_text),
+                             result["tokens"], result["seconds"], all(entry["ok"] for entry in result["results"]),
+                             source_text, result_text)
+    except Exception:                                # recording is a bonus, never an error
+        return None
+
+
+def save_literature_query(result, question):
+    """
+    Record an "Ask the Rishi about this work" question (schema 3: literature_queries) - never fails.
+
+    Inputs:
+        result (dict):  literature.ask_about_work() result.
+        question (str): The question.
+
+    Returns:
+        int | None: The row id, or None.
+    """
+    recorder = STATE.get("recorder")
+    if recorder is None or not getattr(recorder, "user_id", None):
+        return None
+    try:
+        return record_safely(database.record_literature_query, recorder.user_id, result["work"]["id"], question,
+                             result["answer"], result["citations"], result.get("provider"))
+    except Exception:                                # recording is a bonus, never an error
+        return None
 
 
 def record_safely(function, *args):
@@ -3637,13 +3738,1081 @@ def cmd_learned(parts):
     return f"🧠 {name} deleted."
 
 
-RAW_COMMANDS = {"/calc": cmd_calc, "/strength": cmd_strength, "/qr": cmd_qr}
+# ---------------------------------------------------------------------------
+# Languages: detection, script conversion, numbers and translation
+# (toolbox/languages and toolbox/translator)
+# ---------------------------------------------------------------------------
+TRANSLATE_USAGE = (
+    "Usage: /translate to LANGUAGE[,LANGUAGE...] TEXT     e.g. /translate to tamil Good morning\n"
+    "       /translate FROM>TO TEXT                        e.g. /translate hindi>french आप कैसे हैं?\n"
+    "       /translate to all TEXT                         (every Indian language)\n"
+    "Options: --formal --informal --respectful --check (translate back into English) --gloss (word meanings)\n"
+    "         --script=devanagari (e.g. Santali in Devanagari)  --keep=Word1,Word2 (do not translate these)\n"
+    "         --engine=auto|ai|indictrans  (--offline = IndicTrans2, the free offline translator; see /engines)")
+
+
+def _ai_client():
+    """
+    The AI client for translations started by a tool (the conversation's provider chain).
+
+    Inputs:
+        None (reads STATE["chain"]).
+
+    Returns:
+        object: The provider chain.
+
+    Raises:
+        ToolboxError: If no AI provider is configured.
+    """
+    client = STATE.get("chain")
+    if client is None:
+        raise ToolboxError("Translation needs an AI provider (OpenAI or Ollama) - none is configured.")
+    return client
+
+
+def cmd_detect(rest):
+    """
+    /detect TEXT - which language and script a text is in (no AI needed).
+
+    Inputs:
+        rest (str): The text.
+
+    Returns:
+        str: The language, script, confidence, close alternatives and other languages in the text.
+
+    Raises:
+        CommandError: Without text.
+    """
+    if not rest.strip():
+        raise CommandError("Usage: /detect TEXT   e.g. /detect ᱥᱟᱱᱛᱟᱲᱤ")
+    found = language_detect.detect(rest)
+    if not found["language"]:
+        return "No language found (the text has no letters, or its script is not supported)."
+    script = SCRIPT_TABLE.get(found["script"], {}).get("name", found["script"])
+    sure = "sure" if found["certain"] else "not sure - a longer text helps"
+    lines = [f"{found['name']} ({found['native']}) · {script} script · {int(found['confidence'] * 100)}% ({sure})"]
+    if found["romanised"]:
+        lines.append("   written in Latin letters (romanised)")
+    if found["alternatives"]:
+        lines.append("   also possible: " + ", ".join(
+            f"{LANGUAGE_TABLE[alt['language']]['name']} {int(alt['confidence'] * 100)}%" for alt in found["alternatives"]))
+    for part in found["mixed"]:
+        lines.append(f"   also contains {part['name']} ({int(part['share'] * 100)}% of the letters)")
+    return "\n".join(lines)
+
+
+def cmd_translit(rest):
+    """
+    /translit TEXT to TARGET [from SCHEME] - write a text in another script (no AI needed).
+
+    Inputs:
+        rest (str): E.g. "नमस्ते to tamil" or "namaste to devanagari from itrans".
+
+    Returns:
+        str: The converted text (and a note when it is approximate).
+
+    Raises:
+        CommandError: If the command is used incorrectly.
+        ToolboxError: For an unknown target or romanisation.
+    """
+    match = re.match(r"^(.*\S)\s+to\s+(\S+)(?:\s+from\s+(\S+))?\s*$", rest.strip(), re.S)
+    if not match:
+        raise CommandError("Usage: /translit TEXT to TARGET [from iso|iast|itrans|hk]\n"
+                           "   e.g. /translit नमस्ते to tamil   /translit नमस्ते to iast   "
+                           "/translit namaste to devanagari from itrans")
+    result = transliteration.transliterate(match.group(1), match.group(2), source=match.group(3))
+    if not result["converted"]:
+        return (f"{result['text']}\n   (nothing to convert - for Latin letters add: from iso, iast, itrans or hk)")
+    lines = [result["text"]]
+    if result["approximate"]:
+        lines += [f"   ℹ {note}" for note in result["notes"]] or ["   ℹ approximate"]
+    return "\n".join(lines)
+
+
+def cmd_languages(rest):
+    """
+    /languages - every language the assistant can detect and translate.
+    /languages fonts [download] - the fonts that downloads need (status / download the missing ones).
+
+    Inputs:
+        rest (list[str] | str): The words after /languages: [] or ["fonts"] or ["fonts", "download"].
+
+    Returns:
+        str: The grouped list with native names, scripts and review notes.
+    """
+    words = list(rest) if isinstance(rest, (list, tuple)) else str(rest or "").split()
+    if words and words[0].lower() == "fonts":
+        from toolbox.languages import fonts as font_registry
+        if len(words) > 1 and words[1].lower() == "download":
+            results = font_registry.download_fonts()
+            if not results["downloaded"] and not results["failed"]:
+                return "Every font is already on this computer."
+            lines = [f"  ✓ {os.path.basename(str(path))}" for path in results["downloaded"]]
+            lines += [f"  ✗ {name}: {reason[:160]}" for name, reason in results["failed"].items()]
+            return "\n".join(["Fonts:"] + lines)
+        missing = font_registry.missing_fonts()
+        if not missing:
+            return "Every font is on this computer: downloads print all scripts."
+        return ("Fonts not on this computer yet (the scripts are left out of PDF and picture downloads until then):\n"
+                + "\n".join(f"  {family} {weight}" for family, weight in missing)
+                + "\nDownload them (Chinese / Japanese / Korean are about 10-20 MB each): /languages fonts download")
+    return (language_registry.summary() + "\n\nTranslate into any of them with /translate (any other language "
+            "by name works too, best effort). /detect finds the language of a text; /translit changes the script. "
+            "/languages fonts: fonts for Chinese, Japanese, Korean, Thai ... in downloads.")
+
+
+def cmd_numwords(rest):
+    """
+    /numwords NUMBER [LANGUAGE] - a number in words (Indian system) and in the language's digits.
+
+    Inputs:
+        rest (str): E.g. "1234567 hindi".
+
+    Returns:
+        str: The grouped number, its native digits and the words.
+
+    Raises:
+        CommandError: Without a number.
+        ToolboxError: For a bad number or a language without number words yet.
+    """
+    parts = rest.split()
+    if not parts:
+        raise CommandError("Usage: /numwords NUMBER [english|hindi]   e.g. /numwords 1234567 hindi")
+    language = " ".join(parts[1:]) or "english"
+    words = language_numbers.number_to_words(parts[0], language)
+    grouped = language_numbers.group_indian(parts[0])
+    try:
+        native = language_numbers.to_native_digits(grouped, language)
+    except ToolboxError:
+        native = grouped
+    return f"{grouped}  ({native})\n{words}"
+
+
+def parse_translate_command(text):
+    """
+    Read a /translate command: targets, source, options and the text.
+
+    Inputs:
+        text (str): E.g. "/translate to tamil,hindi --formal Good morning" or "/translate hindi>french TEXT".
+
+    Returns:
+        dict: {"targets", "source", "text", "tone", "script", "keep", "quality_check", "gloss", "engine"}.
+
+    Raises:
+        CommandError: If the command is used incorrectly.
+    """
+    body = text.strip().split(maxsplit=1)[1] if len(text.strip().split(maxsplit=1)) > 1 else ""
+    options = {"source": "auto", "tone": "neutral", "script": None, "keep": [], "quality_check": False,
+               "gloss": False, "engine": None}
+    flag = re.compile(r"(?:^|\s)--(formal|informal|respectful|check|quality|gloss|offline|script=\S+|keep=\S+|"
+                      r"engine=\S+)(?=\s|$)",
+                      re.IGNORECASE)
+    for match in flag.finditer(body):
+        value = match.group(1)
+        low = value.lower()
+        if low in ("formal", "informal", "respectful"):
+            options["tone"] = low
+        elif low in ("check", "quality"):
+            options["quality_check"] = True
+        elif low == "gloss":
+            options["gloss"] = True
+        elif low.startswith("script="):
+            options["script"] = low.split("=", 1)[1]
+        elif low.startswith("engine=") or low == "offline":
+            options["engine"] = "indictrans" if low == "offline" else low.split("=", 1)[1]
+            if options["engine"] not in translator.ENGINES:
+                raise CommandError(f"Unknown engine '{options['engine']}'. Choose: {', '.join(translator.ENGINES)}.")
+        else:
+            options["keep"] = [w for w in value.split("=", 1)[1].split(",") if w]
+    body = flag.sub(" ", body).strip()
+    forward = re.match(r"^to\s+(\S+)\s+(.+)$", body, re.S | re.IGNORECASE)
+    pair = re.match(r"^(\S*)>(\S+)\s+(.+)$", body, re.S)
+    if forward:
+        options["targets"], options["text"] = forward.group(1).replace("_", " "), forward.group(2).strip()
+    elif pair:
+        options["source"] = pair.group(1) or "auto"
+        options["targets"], options["text"] = pair.group(2).replace("_", " "), pair.group(3).strip()
+    else:
+        raise CommandError(TRANSLATE_USAGE)
+    if not options["text"]:
+        raise CommandError(TRANSLATE_USAGE)
+    return options
+
+
+def translate_command(client, text, web=False, model=None, show_progress=True):
+    """
+    Run /translate (or /tr): translate a text into one or more languages and format the result.
+
+    Inputs:
+        client (object):     The AI client (provider chain).
+        text (str):          The full command.
+        web (bool):          Markdown for the web app instead of terminal text.
+        model (str | None):  Model name for plain OpenAI clients.
+        show_progress (bool): Print "translating 3/22" in the terminal for long jobs.
+
+    Returns:
+        str: The formatted translations.
+
+    Raises:
+        CommandError: If the command is used incorrectly.
+        ToolboxError: For unknown languages, a too long text or no AI provider.
+    """
+    options = parse_translate_command(text)
+    recorder = STATE.get("recorder")
+    if recorder is not None:
+        set_chain_context(client, recorder.chain_context("translate"))
+
+    def progress(done, total):
+        """Show progress for jobs with many parts. Inputs: done, total (int). Returns: None."""
+        if show_progress and not web and total > 3:
+            print(f"\r   (translating {done}/{total}...)", end="", flush=True)
+
+    try:
+        result = translator.translate(options["text"], options["targets"], client=client, source=options["source"],
+                                      tone=options["tone"], script=options["script"], keep=options["keep"],
+                                      quality_check=options["quality_check"], gloss=options["gloss"],
+                                      max_chars=5000 if web else translator.DEFAULT_MAX_CHARS,
+                                      on_progress=progress, model=model, engine=options.get("engine"))
+    finally:
+        if recorder is not None:
+            set_chain_context(client, recorder.chain_context("chat"))
+    if show_progress and not web:
+        print("\r" + " " * 40 + "\r", end="")
+    output = translator.format_result(result, web=web)
+    if recorder is not None:
+        record_safely(recorder.command, text, output)
+    save_translation(result, options["text"], "web" if web else "terminal")
+    return output
+
+
+def translate_loop(client, model, targets):
+    """
+    The terminal's translation mode (--translate LANGUAGE): every line typed is translated; "exit" leaves.
+
+    Inputs:
+        client (object): The AI client.
+        model (str):     Model name.
+        targets (str):   Target language(s), e.g. "tamil" or "hindi,french".
+
+    Returns:
+        None.
+    """
+    wanted = translator.resolve_targets(targets)
+    print(f"\nTranslation mode → {', '.join(t['name'] for t in wanted)}. Type a text (any language), "
+          "or 'exit' to leave.")
+    while True:
+        try:
+            line = read_input("\nText: ")
+        except Goodbye:                                # Ctrl+C or end of input leaves the mode
+            print()
+            return
+        if line.lower() in ("exit", "quit", "bye", "q"):
+            return
+        if not line:
+            continue
+        try:
+            print(translate_command(client, f"/translate to {targets.replace(' ', '_')} {line}", model=model))
+        except (CommandError, ToolboxError) as error:
+            print(f"   {error}")
+        except OpenAIError as error:
+            print(f"   The AI could not translate: {str(error)[:200]}")
+
+
+def tool_translate_text(text, target, source="auto", tone="neutral", script=None):
+    """
+    Chat tool: translate a text into one or more languages.
+
+    Inputs:
+        text (str):          The text.
+        target (str):        Target language(s), e.g. "tamil" or "hindi, french", or "all" (Indian languages).
+        source (str):        "auto" or the source language.
+        tone (str):          neutral, formal, informal or respectful.
+        script (str | None): A script for the target (e.g. "devanagari").
+
+    Returns:
+        dict: {"source": language name, "translations": [{"language", "text", "romanised", "notes", "warning"}]}.
+    """
+    result = translator.translate(text, target, client=_ai_client(), source=source, tone=tone, script=script,
+                                  max_chars=8000)
+    save_translation(result, text, "chat")
+    return {"source": result["source"].get("name") or "unknown",
+            "translations": [{"language": entry["label"], "text": entry["text"], "romanised": entry["romanised"],
+                              "notes": " ".join(entry["notes"]), "warning": entry["warning"]}
+                             for entry in result["results"]]}
+
+
+def tool_detect_language(text):
+    """
+    Chat tool: which language and script a text is in.
+
+    Inputs:
+        text (str): The text.
+
+    Returns:
+        dict: {"language", "native", "script", "confidence", "certain", "also_possible", "mixed"}.
+    """
+    found = language_detect.detect(text)
+    return {"language": found["name"] or "unknown", "native": found["native"],
+            "script": SCRIPT_TABLE.get(found["script"], {}).get("name", found["script"]),
+            "confidence": found["confidence"], "certain": found["certain"],
+            "also_possible": [LANGUAGE_TABLE[a["language"]]["name"] for a in found["alternatives"]],
+            "mixed": [part["name"] for part in found["mixed"]]}
+
+
+def tool_transliterate_text(text, to, source_scheme=None):
+    """
+    Chat tool: write a text in another script without translating it.
+
+    Inputs:
+        text (str):                 The text.
+        to (str):                   Target script, romanisation (iso, iast, itrans, latin) or language.
+        source_scheme (str | None): For Latin input: iso, iast, itrans or hk.
+
+    Returns:
+        dict: {"text", "target", "approximate", "notes"}.
+    """
+    result = transliteration.transliterate(text, to, source=source_scheme)
+    return {"text": result["text"], "target": result["target_name"], "approximate": result["approximate"],
+            "notes": result["notes"]}
+
+
+def tool_list_languages():
+    """
+    Chat tool: the languages the assistant can translate between.
+
+    Inputs:
+        None.
+
+    Returns:
+        dict: {"indian": [...], "world": [...], "neighbours": [...], "note": str}.
+    """
+    return {"indian": [row["name"] for row in language_registry.languages("indian")],
+            "world": [row["name"] for row in language_registry.languages("world")],
+            "neighbours": [row["name"] for row in language_registry.languages("neighbour")],
+            "note": "Any other language can be asked for by name (best effort)."}
+
+
+# ---------------------------------------------------------------------------
+# Grammar: topics, alphabets, exact Sanskrit and Hindi tools, the Rishi tutor
+# (toolbox/languages/grammar)
+# ---------------------------------------------------------------------------
+GRAMMAR_USAGE = ("Usage: /grammar                       every language and how far its grammar pack is written\n"
+                 "       /grammar hindi                 the levels and topics (✓ = written for Hindi)\n"
+                 "       /grammar hindi primary         the topics of one level\n"
+                 "       /grammar sanskrit sandhi       one topic: explanation, rule, examples, exercises")
+
+
+def cmd_grammar(rest):
+    """
+    /grammar [LANGUAGE] [LEVEL | TOPIC] - grammar from primary school to university.
+
+    Inputs:
+        rest (str): E.g. "", "hindi", "hindi primary", "sanskrit past tense".
+
+    Returns:
+        str: The coverage table, a topic list or one topic.
+
+    Raises:
+        ToolboxError: For unknown languages, levels or topics.
+    """
+    words = rest.split()
+    if not words:
+        lines = ["Grammar packs (60 topics each, primary school to university):"]
+        for row in grammar.coverage():
+            note = "" if row["review"] == "standard" else "  (needs native-speaker review)"
+            state = f"{row['covered']}/{row['total']} topics, {row['examples']} examples" if row["covered"] else \
+                "general explanations only (pack coming)"
+            lines.append(f"  {row['name']:<20} {state}{note}")
+        return "\n".join(lines) + "\n\n" + GRAMMAR_USAGE
+    language = words[0]
+    rest_words = words[1:]
+    if not rest_words or rest_words[0] in grammar.LEVEL_KEYS:
+        level = rest_words[0] if rest_words else None
+        lines = []
+        for row in grammar.LEVELS:
+            if level and row["key"] != level:
+                continue
+            lines.append(f"{row['name']} ({row['classes']}):")
+            for item in grammar.topics(language, row["key"]):
+                lines.append(f"  {'✓' if item['covered'] else '·'} {item['id']:<22} {item['title']}")
+        return "\n".join(lines) + "\n\nOpen a topic: /grammar " + language + " <topic>"
+    return grammar.format_topic(grammar.topic(language, "_".join(rest_words)))
+
+
+def cmd_alphabet(rest):
+    """
+    /alphabet LANGUAGE - the alphabet chart with romanisation (and IPA for Devanagari).
+
+    Inputs:
+        rest (str): The language.
+
+    Returns:
+        str: The chart.
+
+    Raises:
+        CommandError: Without a language.
+        ToolboxError: For a language that is not Indian.
+    """
+    if not rest.strip():
+        raise CommandError("Usage: /alphabet LANGUAGE   e.g. /alphabet tamil")
+    chart = grammar_alphabet.alphabet(rest.strip())
+    lines = [f"{LANGUAGE_TABLE[chart['language']]['name']} - {SCRIPT_TABLE.get(chart['script'], {}).get('name', chart['script'])}"]
+    for group in chart["groups"]:
+        lines.append(f"\n{group['name']}" + (f" ({group['note']})" if group["note"] else ""))
+        cells = [f"{l['letter']} {l['roman']}".strip() + (f" [{l['ipa']}]" if l["ipa"] and len(l["ipa"]) < 8 else "")
+                 for l in group["letters"]]
+        for start in range(0, len(cells), 8):
+            lines.append("  " + "   ".join(cells[start:start + 8]))
+    return "\n".join(lines)
+
+
+def cmd_sandhi(rest):
+    """
+    /sandhi WORD+WORD [--words] - join Sanskrit words by sandhi and name the rule.
+
+    Inputs:
+        rest (str): E.g. "deva+indra", "रामः+गच्छति --words" (--words keeps a space between words).
+
+    Returns:
+        str: The result and the rule.
+
+    Raises:
+        CommandError: For wrong usage.
+        ToolboxError: For bad words.
+    """
+    text = rest.replace("--words", "").strip()
+    parts = [p.strip() for p in text.split("+")]
+    if len(parts) != 2 or not all(parts):
+        raise CommandError("Usage: /sandhi WORD+WORD [--words]   e.g. /sandhi deva+indra   /sandhi रामः+गच्छति --words")
+    result = sanskrit_tools.sandhi(parts[0], parts[1], compound="--words" not in rest)
+    return f"{parts[0]} + {parts[1]} = {result['devanagari']}  ({result['iast']})\n   rule: {result['rule']}"
+
+
+def cmd_decline(rest):
+    """
+    /decline [sanskrit|hindi] WORD [m|f|n] - all forms of a noun.
+
+    Inputs:
+        rest (str): E.g. "sanskrit rama", "राम", "hindi लड़का", "sanskrit mati f".
+
+    Returns:
+        str: The table.
+
+    Raises:
+        CommandError: Without a word.
+        ToolboxError: For words outside the known patterns.
+    """
+    words = rest.split()
+    language = "sanskrit"
+    if words and words[0].lower() in ("sanskrit", "hindi", "tamil"):
+        language = words.pop(0).lower()
+    if not words:
+        raise CommandError("Usage: /decline [sanskrit|hindi|tamil] WORD [m|f|n]   e.g. /decline sanskrit rama   "
+                           "/decline hindi लड़का   /decline tamil வீடு")
+    if language == "tamil":
+        table = dravidian_tools.tamil_cases(words[0])
+        lines = [f"{table['noun']} - {table['pattern']}"]
+        lines += [f"  {row['case']:<13} {row['form']:<20} {row['tamil_name']}" for row in table["forms"]]
+        return "\n".join(lines + [f"ℹ {table['note']}"])
+    gender = words[1].lower() if len(words) > 1 else None
+    if language == "hindi":
+        table = hindi_tools.decline(words[0], gender)
+        guess = " (gender guessed)" if table["guessed"] else ""
+        return (f"{table['noun']} - {'masculine' if table['gender'] == 'm' else 'feminine'}{guess}\n"
+                f"  singular: {table['singular_direct']} (direct), {table['singular_oblique']} (oblique)\n"
+                f"  plural:   {table['plural_direct']} (direct), {table['plural_oblique']} (oblique)")
+    return sanskrit_tools.format_declension(sanskrit_tools.decline(words[0], gender))
+
+
+def cmd_conjugate(rest):
+    """
+    /conjugate [sanskrit|hindi] VERB [TENSE] - the forms of a verb.
+
+    Inputs:
+        rest (str): E.g. "sanskrit gam", "sanskrit gam laṅ", "hindi पढ़ना".
+
+    Returns:
+        str: The tables.
+
+    Raises:
+        CommandError: Without a verb.
+        ToolboxError: For unknown roots or tenses.
+    """
+    words = rest.split()
+    language = "sanskrit"
+    if words and words[0].lower() in ("sanskrit", "hindi", "tamil"):
+        language = words.pop(0).lower()
+    if not words:
+        raise CommandError("Usage: /conjugate [sanskrit|hindi|tamil] VERB [TENSE]   e.g. /conjugate sanskrit gam lat   "
+                           "/conjugate hindi पढ़ना   /conjugate tamil படி")
+    if language == "tamil":
+        result = dravidian_tools.tamil_verb(words[0])
+        lines = [f"{result['verb']} ({result['meaning']})"]
+        for tense, rows in result["tenses"].items():
+            lines.append(f"\n{tense}")
+            lines += [f"  {row['pronoun']:<16} {row['form']}" for row in rows]
+        return "\n".join(lines)
+    if language == "hindi":
+        return hindi_tools.format_conjugation(hindi_tools.conjugate(words[0]))
+    return sanskrit_tools.format_conjugation(sanskrit_tools.conjugate(words[0], words[1] if len(words) > 1 else None))
+
+
+def rishi_command(client, text, model=None):
+    """
+    /rishi LANGUAGE TOPIC [question] - ask the Rishi tutor to explain a grammar topic (one AI request).
+
+    Inputs:
+        client (object):    The AI client.
+        text (str):         The full command, e.g. "/rishi hindi past_tense when do I use ने?".
+        model (str | None): Model name for plain OpenAI clients.
+
+    Returns:
+        str: The tutor's answer.
+
+    Raises:
+        CommandError: For wrong usage.
+        ToolboxError: For unknown languages or topics, or no AI.
+    """
+    words = text.split()[1:]
+    if len(words) < 2:
+        raise CommandError("Usage: /rishi LANGUAGE TOPIC [question]   e.g. /rishi hindi past_tense when do I use ने?")
+    recorder = STATE.get("recorder")
+    if recorder is not None:
+        set_chain_context(client, recorder.chain_context("tutor"))
+    try:
+        answer = grammar.ask_tutor(client, words[0], words[1], " ".join(words[2:]) or None, model=model)
+    finally:
+        if recorder is not None:
+            set_chain_context(client, recorder.chain_context("chat"))
+    if recorder is not None:
+        record_safely(recorder.command, text, answer[:4000])
+    return answer
+
+
+def tool_grammar_topic(language, topic):
+    """
+    Chat tool: a grammar topic of an Indian language (explanation, rule, examples, exercises).
+
+    Inputs:
+        language (str): The language, e.g. "hindi".
+        topic (str):    A topic id or title, e.g. "past tense", "sandhi", "cases".
+
+    Returns:
+        dict: {"reference": text, "exercises": [...], "covered": bool, "review": str}.
+    """
+    entry = grammar.topic(language, topic)
+    return {"reference": grammar.reference_text(entry), "exercises": entry["exercises"][:3],
+            "covered": entry["covered"], "review": entry["review"]}
+
+
+def tool_grammar_forms(language, kind, word, second=None, tense=None, gender=None):
+    """
+    Chat tool: exact forms from the grammar tools - Sanskrit sandhi, noun forms, verb forms; Hindi verb and
+    noun forms.
+
+    Inputs:
+        language (str):       "sanskrit" or "hindi".
+        kind (str):           "sandhi" (Sanskrit), "decline" (nouns) or "conjugate" (verbs).
+        word (str):           The word / stem / root / verb.
+        second (str | None):  For sandhi: the second word.
+        tense (str | None):   For Sanskrit verbs: laṭ, laṅ, loṭ, vidhiliṅ or lṛṭ (None = all).
+        gender (str | None):  For nouns: m, f or n.
+
+    Returns:
+        dict: The tool's result.
+
+    Raises:
+        ToolboxError: For unsupported combinations or words.
+    """
+    language, kind = str(language).lower(), str(kind).lower()
+    if language == "sanskrit" and kind == "sandhi":
+        if not second:
+            raise ToolboxError("Sandhi needs two words: word and second.")
+        return sanskrit_tools.sandhi(word, second)
+    if language == "sanskrit" and kind == "decline":
+        return sanskrit_tools.decline(word, gender)
+    if language == "sanskrit" and kind == "conjugate":
+        return sanskrit_tools.conjugate(word, tense)
+    if language == "hindi" and kind == "decline":
+        return hindi_tools.decline(word, gender)
+    if language == "hindi" and kind == "conjugate":
+        return hindi_tools.conjugate(word)
+    if language == "tamil" and kind == "decline":
+        return dravidian_tools.tamil_cases(word)
+    if language == "tamil" and kind == "conjugate":
+        return dravidian_tools.tamil_verb(word)
+    raise ToolboxError("Exact forms are available for Sanskrit (sandhi, decline, conjugate), Hindi and Tamil (decline, "
+                       "conjugate).")
+
+
+# ---------------------------------------------------------------------------
+# Literature: /books, /book, /ask-book and two chat tools
+# ---------------------------------------------------------------------------
+OWN_TEXT_MAX_CHARS = 1_000_000     # most characters kept from a user's own copy of a book
+BOOKS_USAGE = ("Usage: /books                     works per language\n"
+               "       /books tamil               the works of one language\n"
+               "       /books search Partition    find works by title, author, theme\n"
+               "       /books texts               the free public-domain texts and whether they are downloaded\n"
+               "       /books download [ID|all]   download free texts (Project Gutenberg)\n"
+               "       /books passages QUERY      search the downloaded texts (with citations)\n"
+               "       /books quiz [language]     five quiz questions\n"
+               "       /books add WORK FILE       search your own copy of a book (a file in Input_Files; kept local)\n"
+               "       /book TITLE                one work's card   /ask-book TITLE :: QUESTION  ask the Rishi (AI)")
+
+
+def _book_line(card):
+    """
+    One catalogue card as a short line.
+
+    Inputs:
+        card (dict): A card.
+
+    Returns:
+        str: "✓ Godaan (गोदान) - Premchand, 1936 [novel]".
+    """
+    mark = "✓" if card["verified"] else "?"
+    title = card["roman"] + (f" ({card['native']})" if card["native"] else "")
+    who = f" - {card['author']}" if card["author"] else ""
+    when = f", {card['year']}" if card["year"] else ""
+    kind = f" [{card['kind']}]" if card["kind"] else ""
+    return f"  {mark} {title}{who}{when}{kind}"
+
+
+def cmd_books(rest):
+    """
+    /books ... - browse the literature catalogue, its free texts and a quiz.
+
+    Inputs:
+        rest (str): What follows /books (see BOOKS_USAGE).
+
+    Returns:
+        str: The answer.
+
+    Raises:
+        CommandError: For wrong usage.
+        ToolboxError: For unknown languages, texts or empty searches.
+    """
+    words = rest.split()
+    action = words[0].lower() if words else ""
+    if not action:
+        rows = literature.summary()
+        lines = [f"📚 Literature catalogue: {sum(r['works'] for r in rows)} works in 22 languages "
+                 f"({sum(r['verified'] for r in rows)} verified; ? = title not confirmed)"]
+        lines += [f"  {r['label']:<28} {r['works']:>3} works, {r['verified']:>2} verified"
+                  + (f", {r['free_texts']} free text(s)" if r["free_texts"] else "") for r in rows]
+        return "\n".join(lines + ["", BOOKS_USAGE])
+    if action == "search":
+        query = " ".join(words[1:])
+        if not query:
+            raise CommandError("Usage: /books search WORDS   e.g. /books search Partition")
+        hits = literature.search_catalogue(query)
+        if not hits:
+            return f"No work matches {query!r}."
+        return "\n".join([f"{len(hits)} work(s) match {query!r}:"] +
+                         [f"{_book_line(c)}  · {c['language']}" for c in hits[:30]])
+    if action == "texts":
+        lines = ["Free public-domain texts (downloaded into data/literature, never committed):"]
+        for row in literature_texts.text_status():
+            state = f"✓ {row['bytes'] // 1024} KB" if row["present"] else "not downloaded"
+            lines.append(f"  {row['id']:<18} {row['title'][:55]:<55} {state}")
+        return "\n".join(lines + ["", "Download with /books download all  (or one id)."])
+    if action == "download":
+        ids = None if len(words) < 2 or words[1].lower() == "all" else words[1:]
+        results = literature_texts.download_texts(ids)
+        lines = []
+        for r in results:
+            if r["status"] == "error":
+                lines.append(f"  ✗ {r['id']}: {r['error']}")
+            else:
+                lines.append(f"  ✓ {r['id']} ({r['bytes'] // 1024} KB{', already there' if r['status'] == 'skipped' else ''})")
+        return "\n".join(["Free texts:"] + lines)
+    if action in ("passages", "find"):
+        query = " ".join(words[1:])
+        if not query:
+            raise CommandError("Usage: /books passages QUERY   e.g. /books passages duty without attachment")
+        hits = literature_texts.search_texts(query, top_k=5)
+        if not hits:
+            return "No passages found. Download the free texts first: /books download all"
+        return "\n\n".join(f"[{i}] {h['citation']}\n{h['text'][:500]}" for i, h in enumerate(hits, 1))
+    if action == "add":
+        if len(words) < 3:
+            raise CommandError("Usage: /books add WORK FILE   e.g. /books add tirukkural kural.txt  (a file in "
+                               "Input_Files; your copy stays on this computer)")
+        card = literature.require_work(words[1])
+        if not has_files():
+            raise CommandError(no_files_message())
+        document = document_reader.read_document(" ".join(words[2:]), folder=files_folder(), pictures="none",
+                                                 max_chars=OWN_TEXT_MAX_CHARS)
+        text = "\n\n".join(section["text"] for section in document["sections"] if section["text"].strip())
+        saved = literature_texts.add_own_text(card["id"], text)
+        return (f"✓ Your copy of {card['roman']} is ready for searching ({saved['bytes'] // 1024} KB, kept in "
+                f"data/literature/own on this computer only). Try: /books passages WORDS")
+    if action == "quiz":
+        items = literature.quiz(words[1] if len(words) > 1 else None, 5)
+        lines, answers = [], []
+        for i, item in enumerate(items, 1):
+            lines.append(f"{i}. {item['question']}")
+            lines += [f"   {chr(97 + j)}) {option}" for j, option in enumerate(item["options"])]
+            answers.append(f"{i}-{chr(97 + item['options'].index(item['answer']))}")
+        return "\n".join(lines + ["", "Answers: " + "  ".join(answers)])
+    cards = literature.works(action)                   # /books tamil
+    return "\n".join([f"📚 {language_registry.label(cards[0]['language'])}"
+                      f" - {len(cards)} works (✓ verified, ? title not confirmed)"]
+                     + [_book_line(c) for c in cards] + ["", "One card: /book TITLE"])
+
+
+def cmd_book(rest):
+    """
+    /book TITLE [language] - one work's catalogue card (author, period, summary, copyright, free text).
+
+    Inputs:
+        rest (str): The title (an optional language at the end picks between works with the same title).
+
+    Returns:
+        str: The card as text.
+
+    Raises:
+        CommandError: Without a title.
+        ToolboxError: When no work matches.
+    """
+    words = rest.split()
+    if not words:
+        raise CommandError("Usage: /book TITLE   e.g. /book Pather Panchali   /book Mrityunjay marathi")
+    language = None
+    if len(words) > 1:
+        try:
+            language = literature._language_key(words[-1])
+            words = words[:-1]
+        except ToolboxError:
+            language = None
+    return literature.format_card(literature.require_work(" ".join(words), language))
+
+
+def ask_book_command(client, text, model=None):
+    """
+    /ask-book TITLE :: QUESTION - ask the Rishi about a work (one AI request, grounded in the catalogue card and,
+    when downloaded, the free text; answers cite passages as [n]).
+
+    Inputs:
+        client (object):    The AI client.
+        text (str):         The full command.
+        model (str | None): Model name for plain OpenAI clients.
+
+    Returns:
+        str: The answer with its sources.
+
+    Raises:
+        CommandError: For wrong usage.
+        ToolboxError: For unknown works or no AI.
+    """
+    body = text.split(None, 1)[1] if len(text.split(None, 1)) > 1 else ""
+    if "::" not in body:
+        raise CommandError("Usage: /ask-book TITLE :: QUESTION   e.g. /ask-book Bhagavad Gita :: what is karma yoga?")
+    title, question = (part.strip() for part in body.split("::", 1))
+    recorder = STATE.get("recorder")
+    if recorder is not None:
+        set_chain_context(client, recorder.chain_context("literature"))
+    try:
+        result = literature.ask_about_work(client, title, question, model=model)
+    finally:
+        if recorder is not None:
+            set_chain_context(client, recorder.chain_context("chat"))
+    save_literature_query(result, question)
+    lines = [f"📚 {result['work']['roman']}", "", result["answer"].strip()]
+    if result["citations"]:
+        lines += ["", "Sources:"] + [f"  [{i}] {c}" for i, c in enumerate(result["citations"], 1)]
+    elif result["work"]["texts"]:
+        lines += ["", "(Answered from the catalogue card - download the free text for quotations: /books download)"]
+    else:
+        lines += ["", "(Answered from the catalogue card - no free text is available for this work.)"]
+    answer = "\n".join(lines)
+    if recorder is not None:
+        record_safely(recorder.command, text, answer[:4000])
+    return answer
+
+
+def tool_literature_card(title, language=None):
+    """
+    Chat tool: the catalogue card of a work of Indian literature.
+
+    Inputs:
+        title (str):           The title (any spelling, native script or English).
+        language (str | None): The language, to choose between works with the same title.
+
+    Returns:
+        dict: The card's facts, copyright status and free texts.
+    """
+    view = literature.card_view(literature.require_work(title, language))
+    return {key: view[key] for key in ("roman", "native", "english", "language", "author", "year", "kind",
+                                       "summary", "themes", "awards", "verified", "note")} | {
+        "copyright": view["copyright"]["label"],
+        "free_texts": [{"id": t["id"], "title": t["title"], "downloaded": t["present"]} for t in view["free_texts"]]}
+
+
+def tool_search_literature(query, work=None, language=None):
+    """
+    Chat tool: find works in the catalogue and passages in the downloaded free texts.
+
+    Inputs:
+        query (str):           Words or a question.
+        work (str | None):     Only passages of this work (title or id).
+        language (str | None): Only works of this language.
+
+    Returns:
+        dict: {"works": [short cards], "passages": [{"citation", "text"}], "note"}.
+    """
+    work_id = literature.require_work(work)["id"] if work else None
+    cards = literature.search_catalogue(query, language)[:8]
+    passages = literature_texts.search_texts(query, work=work_id, top_k=4)
+    note = "" if passages else "No downloaded free text matched (texts are downloaded with /books download)."
+    return {"works": [{"title": c["roman"], "language": c["language"], "author": c["author"], "year": c["year"],
+                       "verified": c["verified"]} for c in cards],
+            "passages": [{"citation": p["citation"], "text": p["text"][:800]} for p in passages], "note": note}
+
+
+def cmd_engines(rest):
+    """
+    /engines [download [DIRECTION]] - the translation engines: the AI chain and the optional offline IndicTrans2
+    (status, and downloading its models).
+
+    Inputs:
+        rest (str): "" (status), "download" (all three models) or "download en-indic".
+
+    Returns:
+        str: The status or the download results.
+
+    Raises:
+        ToolboxError: For unknown model directions or missing packages.
+    """
+    words = rest.split()
+    if words and words[0].lower() == "download":
+        results = indictrans.download_models(words[1:] or None)
+        lines = ["IndicTrans2 models:"]
+        for r in results:
+            mark = "✗" if r["status"] == "error" else "✓"
+            lines.append(f"  {mark} {r['direction']}" + (f": {r['error']}" if r["error"] else
+                                                         " (already there)" if r["status"] == "skipped" else ""))
+        return "\n".join(lines)
+    info = indictrans.status()
+    models = ", ".join(f"{d} {'✓' if ok else '–'}" for d, ok in info["models"].items())
+    default = os.getenv("TRANSLATE_ENGINE", "auto") or "auto"
+    lines = ["Translation engines (default: " + default + ")",
+             "  ai          the AI chain: OpenAI first, the local Ollama model as fallback",
+             "  indictrans  IndicTrans2, free and offline (22 Indian languages + English): "
+             + ("ready" if info["ready"] else "not ready"),
+             f"              packages {'✓' if info['packages'] else '✗'} · models: {models} · "
+             f"device: {info['device'] or '-'} · HF_TOKEN {'set' if info['token'] else 'not set'}",
+             f"              {info['reason']}",
+             "  auto        the AI chain; without OpenAI, IndicTrans2 instead of the small local model",
+             "", "Use: /translate --engine=indictrans to tamil TEXT  (or --offline)   /engines download"]
+    return "\n".join(lines)
+
+
+def cmd_train(rest):
+    """
+    /train ... - make the local model better at the Indian languages (see toolbox/model_training.py):
+    /train (status), /train create (level 1: rishi-indic), /train dataset (level 3 data for Colab),
+    /train import FILE.gguf [NAME] (level 3: the fine-tuned model), /train decision NAME.
+
+    Inputs:
+        rest (str): What follows /train.
+
+    Returns:
+        str: The answer.
+
+    Raises:
+        CommandError: For wrong usage.
+        ToolboxError: For missing files or Ollama problems.
+    """
+    words = rest.split()
+    action = words[0].lower() if words else ""
+    if action == "create":
+        result = model_training.create_rishi()
+        if not result["ok"]:
+            return f"✗ Could not create {model_training.MODEL_NAME}: {result['output']}"
+        return (f"✓ Created {model_training.MODEL_NAME} from {model_training.BASE_MODEL} (Modelfile: "
+                f"{result['modelfile']}).\nUse it: /model ollama {model_training.MODEL_NAME}   Measure it: python "
+                f"tests/live/live_translate_benchmark.py --model {model_training.MODEL_NAME}")
+    if action == "dataset":
+        from training import build_dataset
+        summary = build_dataset.build()
+        lines = [f"✓ Training data written to {summary['folder']}:",
+                 f"  train.jsonl {summary['train']:,} examples · eval.jsonl {summary['eval']:,} examples",
+                 "  " + ", ".join(f"{k} {v}" for k, v in sorted(summary["sources"].items())),
+                 "Next: upload the folder to Google Colab and run notebooks/train_rishi_on_colab.ipynb."]
+        return "\n".join(lines)
+    if action == "import":
+        if len(words) < 2:
+            raise CommandError("Usage: /train import FILE.gguf [NAME]   (the file from the Colab notebook)")
+        name = words[2] if len(words) > 2 else model_training.FINETUNED_NAME
+        result = model_training.import_gguf(words[1], name)
+        if not result["ok"]:
+            return f"✗ Import failed: {result['output']}"
+        return (f"✓ Imported {name}. Now measure it - it is kept only if it beats the base model:\n"
+                f"  python tests/live/live_translate_benchmark.py --model {name}")
+    if action == "decision":
+        name = words[1] if len(words) > 1 else model_training.FINETUNED_NAME
+        decision = model_training.trained_models().get(name, {}).get("decision")
+        return f"{name}: {decision['reason']}" if decision else \
+            f"{name} has not been measured yet: python tests/live/live_translate_benchmark.py --model {name}"
+    if action:
+        raise CommandError("Usage: /train [create | dataset | import FILE.gguf [NAME] | decision [NAME]]")
+    installed = set()
+    try:
+        installed = set(ollama_manager.installed_names())
+    except Exception:                                  # Ollama not running: show the rest anyway
+        pass
+    lines = ["Training the local model for the Indian languages:",
+             f"  Level 1  {model_training.MODEL_NAME}: "
+             + ("✓ created" if any(n.startswith(model_training.MODEL_NAME + ":") or n == model_training.MODEL_NAME
+                                   for n in installed) else "not created - /train create")
+             + f" (from {model_training.BASE_MODEL})",
+             f"  Level 2  retrieval: {os.getenv('INDIC_RETRIEVAL', 'auto') or 'auto'} (grammar packs, "
+             f"{len(literature.catalogue())} literature cards and the free texts are looked up before the local "
+             "model answers)",
+             "  Level 3  fine-tuning on Google Colab: /train dataset → notebooks/train_rishi_on_colab.ipynb → "
+             "/train import FILE.gguf"]
+    for name, entry in model_training.trained_models().items():
+        decision = entry.get("decision")
+        lines.append(f"  {name}: level {entry.get('level', '?')}" + (f" · {decision['reason']}" if decision else ""))
+    return "\n".join(lines)
+
+
+LANGUAGE_TOOLS = {
+    "translate_text": {
+        "category": "languages", "function": tool_translate_text,
+        "description": "Translate text into one or more languages: the 22 Indian languages, English, Russian, "
+                       "Chinese, Japanese, French and many more. The source language is detected automatically.",
+        "parameters": _schema({
+            "text": {"type": "string", "description": "The text to translate, exactly as given"},
+            "target": {"type": "string", "description": "Target language(s), e.g. 'tamil' or 'hindi, french'; "
+                                                        "'all' = every Indian language"},
+            "source": {"type": "string", "description": "Optional source language (default: detect)"},
+            "tone": {"type": "string", "enum": ["neutral", "formal", "informal", "respectful"]},
+            "script": {"type": "string", "description": "Optional script, e.g. 'devanagari' for Santali"},
+        }, ["text", "target"]),
+    },
+    "detect_language": {
+        "category": "languages", "function": tool_detect_language,
+        "description": "Find which language and script a text is written in.",
+        "parameters": _schema({"text": {"type": "string"}}, ["text"]),
+    },
+    "transliterate_text": {
+        "category": "languages", "function": tool_transliterate_text,
+        "description": "Write a text in another script WITHOUT translating it (e.g. Hindi in Tamil letters, or "
+                       "romanised as IAST / simple Latin letters, Santali in Ol Chiki, Urdu letters).",
+        "parameters": _schema({
+            "text": {"type": "string"},
+            "to": {"type": "string", "description": "Script, romanisation (iso, iast, itrans, latin) or language"},
+            "source_scheme": {"type": "string", "description": "Only for Latin input: iso, iast, itrans or hk"},
+        }, ["text", "to"]),
+    },
+    "list_languages": {
+        "category": "languages", "function": tool_list_languages,
+        "description": "List the languages the assistant can detect and translate.",
+        "parameters": _schema({}),
+    },
+    "grammar_topic": {
+        "category": "languages", "function": tool_grammar_topic,
+        "description": "Grammar of an Indian language (primary school to university): the explanation, the "
+                       "language's rule, examples and exercises for a topic such as 'past tense', 'cases', 'sandhi', "
+                       "'compounds', 'metre'.",
+        "parameters": _schema({"language": {"type": "string"}, "topic": {"type": "string"}}, ["language", "topic"]),
+    },
+    "grammar_forms": {
+        "category": "languages", "function": tool_grammar_forms,
+        "description": "Exact grammatical forms: Sanskrit sandhi (two words), Sanskrit noun forms (decline), Sanskrit "
+                       "verb forms (conjugate a root: laṭ, laṅ, loṭ, vidhiliṅ, lṛṭ), Hindi noun and verb forms, Tamil "
+                       "noun case forms and Tamil verb forms. ALWAYS use it for such forms - never guess them.",
+        "parameters": _schema({
+            "language": {"type": "string", "enum": ["sanskrit", "hindi", "tamil"]},
+            "kind": {"type": "string", "enum": ["sandhi", "decline", "conjugate"]},
+            "word": {"type": "string", "description": "The word, stem, root or verb"},
+            "second": {"type": "string", "description": "Sandhi only: the second word"},
+            "tense": {"type": "string", "description": "Sanskrit verbs only: laṭ, laṅ, loṭ, vidhiliṅ or lṛṭ"},
+            "gender": {"type": "string", "enum": ["m", "f", "n"]},
+        }, ["language", "kind", "word"]),
+    },
+    "literature_card": {
+        "category": "languages", "function": tool_literature_card,
+        "description": "The catalogue card of a work of Indian literature (about 210 works in 22 languages): "
+                       "author, period, kind, summary, awards, copyright status and free texts. Use it before "
+                       "answering about such a work; unverified titles have no details - never invent them.",
+        "parameters": _schema({"title": {"type": "string"},
+                               "language": {"type": "string", "description": "Optional, e.g. 'marathi'"}}, ["title"]),
+    },
+    "search_literature": {
+        "category": "languages", "function": tool_search_literature,
+        "description": "Search Indian literature: works in the catalogue (by title, author, theme) and passages "
+                       "of the downloaded public-domain texts (Gita, Ramayana, Mahabharata, Gitanjali, "
+                       "Shakuntala ...), with citations to quote.",
+        "parameters": _schema({"query": {"type": "string"},
+                               "work": {"type": "string", "description": "Optional: only this work"},
+                               "language": {"type": "string"}}, ["query"]),
+    },
+}
+TOOLS.update(LANGUAGE_TOOLS)
+TOOL_GROUPS["languages"] = list(LANGUAGE_TOOLS)
+CATEGORY_ICONS["languages"] = "🌏"
+GROUP_INSTRUCTIONS["languages"] = (
+    "Language tools: translate_text (ALWAYS use it for translations - into the 22 Indian languages, English, "
+    "Russian, Chinese, Japanese, French and more; show its translation exactly, with the romanised line when "
+    "given), detect_language, transliterate_text (change the script only, no translation), list_languages, "
+    "grammar_topic (grammar of an Indian language: explanation, rule, examples), grammar_forms (exact Sanskrit "
+    "sandhi / noun / verb forms, Hindi and Tamil noun / verb forms - always use it for forms), literature_card and "
+    "search_literature (works of Indian literature and passages of free texts - quote them with their citations; "
+    "never invent authors or plots).")
+_LANGUAGE_NAMES = sorted({name.lower() for data in LANGUAGE_TABLE.values()
+                          for name in [data["name"].split(" (")[0], *data.get("aliases", [])] if len(name) > 3},
+                         key=len, reverse=True)
+TOOL_GROUP_PATTERNS["languages"] = re.compile(
+    r"grammar|sandhi|sam[aā]s|vibhakti|declension|declin|conjugat|lakara|dhatu|vyakaran|व्याकरण|संधि|समास|"
+    r"literature|novel|\bpoem|\bpoet|\bepic\b|who wrote|author of|kural|\bgita\b|ramaya|mahabharat|shakuntal|"
+    r"kalidasa|tagore|premchand|translat|transliterat|romani[sz]|\bin (?:the )?\w+ script|which language|what language|detect(?:ed)? "
+    r"(?:the )?language|\blanguages\b|अनुवाद|भाषांतर|மொழிபெயர்|అనువాద|অনুবাদ|ಅನುವಾದ|വിവർത്തന|ترجمہ|翻译|翻訳|"
+    r"перевод|tradu[ci]|übersetz|\b(?:in|into|to) (?:" + "|".join(re.escape(n) for n in _LANGUAGE_NAMES) + r")\b",
+    re.IGNORECASE)
+
+
+def _describe_language_tool(name, args, result):
+    """
+    The line shown when the AI uses a language tool, e.g. "[🌏 languages: translate_text → Tamil (OpenAI)]".
+
+    Inputs:
+        name (str):    Tool name.
+        args (dict):   The inputs.
+        result (dict): The result.
+
+    Returns:
+        str: One line.
+    """
+    if name == "translate_text":
+        outcome = ", ".join(t["language"] for t in result.get("translations", [])) + \
+            f" (from {result.get('source', '?')})"
+    elif name == "detect_language":
+        outcome = f"{result.get('language')} {int(float(result.get('confidence') or 0) * 100)}%"
+    elif name == "transliterate_text":
+        outcome = f"{result.get('target')}" + (" (approximate)" if result.get("approximate") else "")
+    elif name == "literature_card":
+        outcome = f"{result.get('roman', '?')}" + ("" if result.get("verified", True) else " (unverified)")
+    elif name == "search_literature":
+        outcome = f"{len(result.get('works', []))} work(s), {len(result.get('passages', []))} passage(s)"
+    else:
+        outcome = f"{len(result.get('indian', [])) + len(result.get('world', [])) + len(result.get('neighbours', []))}" \
+                  " languages"
+    return f"   [🌏 languages: {name} → {outcome}]"
+
+
+RAW_COMMANDS = {"/calc": cmd_calc, "/strength": cmd_strength, "/qr": cmd_qr, "/detect": cmd_detect,
+                "/translit": cmd_translit, "/numwords": cmd_numwords, "/grammar": cmd_grammar,
+                "/alphabet": cmd_alphabet, "/sandhi": cmd_sandhi, "/decline": cmd_decline, "/conjugate": cmd_conjugate,
+                "/books": cmd_books, "/book": cmd_book, "/engines": cmd_engines, "/train": cmd_train}
 WORD_COMMANDS = {"/time": cmd_time, "/convert": cmd_convert, "/passphrase": cmd_passphrase,
                  "/dice": cmd_dice, "/math": cmd_math, "/password": cmd_password, "/files": cmd_files, "/refresh": cmd_refresh,
                  "/read": cmd_read, "/search": cmd_search, "/image": cmd_image, "/pin": cmd_pin,
                  "/passcode": cmd_passcode, "/pattern": cmd_pattern, "/wifi": cmd_wifi, "/privacy": cmd_privacy,
-                 "/learned": cmd_learned}             # /provider and /usage are added where they are defined
-AI_COMMANDS = ("/summary", "/ask", "/learn")
+                 "/learned": cmd_learned, "/languages": cmd_languages}   # /provider, /usage: added later
+AI_COMMANDS = ("/summary", "/ask", "/learn", "/translate", "/tr", "/rishi", "/ask-book")
 
 
 def handle_command(text):
@@ -3837,6 +5006,36 @@ PASSWORD COMMANDS:
   /pattern <pattern> [count]   /pattern AAAA-9999-!!   (A=upper a=lower 9=digit !=symbol *=any)
   /qr <text> [--save]       QR code in the terminal (--save: PNG+SVG in Output_Files)
   /wifi <name> <password> [security] [--save]   /wifi "Home Net" s3cret
+LANGUAGES (22 Indian languages, English, Russian, Chinese, Japanese, French and more):
+  /translate to tamil TEXT          translate (the language of TEXT is detected)   /tr = short form
+  /translate to hindi,french TEXT   several languages at once    /translate to all TEXT  every Indian language
+  /translate hindi>english TEXT     say the source language      options: --formal --informal --respectful
+                                    --check (translate back to English) --gloss --script=devanagari --keep=Name
+  /detect TEXT                      which language and script    /languages   every language
+  /translit TEXT to tamil|iast|latin|santali|urdu ...   change the script only (no translation)
+  /numwords 1234567 hindi           a number in words (lakh, crore)
+  /engines                          translation engines; IndicTrans2 (offline) status   /engines download
+  /translate --offline to tamil TEXT  translate with IndicTrans2 (free, offline, no tokens)
+  /train                            the local model for Indian languages: /train create (rishi-indic),
+                                    /train dataset (Colab data), /train import FILE.gguf, /train decision
+GRAMMAR (22 Indian languages, primary school to university):
+  /grammar                          every language's grammar pack    /grammar hindi   its levels and topics
+  /grammar sanskrit sandhi          one topic: explanation, rule, examples, exercises
+  /alphabet tamil                   the alphabet with romanisation (and IPA for Devanagari)
+  /sandhi deva+indra                Sanskrit sandhi with the rule     (--words keeps words apart: रामो गच्छति)
+  /decline sanskrit rama            all 24 forms of a Sanskrit noun   /decline hindi लड़का   /decline tamil வீடு
+  /conjugate sanskrit gam lat       Sanskrit verb forms (laṭ laṅ loṭ vidhiliṅ lṛṭ)   /conjugate hindi पढ़ना
+  /conjugate tamil படி              Tamil present, past and future     /numwords 1234567 tamil (also telugu)
+  /rishi hindi past_tense QUESTION  ask the Rishi tutor (AI) about a topic
+LITERATURE (about 210 works of the 22 Indian languages):
+  /books                            works per language               /books tamil   one language's works
+  /books search Partition           find works by title, author, theme
+  /books texts                      free public-domain texts         /books download all   download them
+  /books passages QUERY             search the downloaded texts (Gita, Ramayana, Gitanjali ...) with citations
+  /books quiz [language]            five quiz questions              /book Pather Panchali   one work's card
+  /books add tirukkural kural.txt   search your own copy of a book (from Input_Files; stays on this computer)
+  /ask-book Bhagavad Gita :: QUESTION   ask the Rishi (AI) about a work - answers cite the text
+  python assistant_5.py --translate tamil       translation mode: every line you type is translated
 CHAT DOWNLOAD:
   /export FORMAT [--with-secrets]   save this chat in Output_Files   /export pdf   /export docx
                             formats: docx pdf xlsx pptx html md txt csv json png jpeg
@@ -4018,6 +5217,35 @@ def chat_loop(client, model, base_url, role):
             learn_safely(client, model, base_url, user_input)
             continue
 
+        if user_input.lower().split(" ", 1)[0] == "/ask-book":
+            try:
+                print("\nRishi :", formatting.for_terminal(ask_book_command(client, user_input, model=model)))
+            except (CommandError, ToolboxError) as error:
+                print(f"\n{error}")
+            except OpenAIError as error:
+                _report_ai_error(error, base_url, model)
+            continue
+
+        if user_input.lower().split(" ", 1)[0] == "/rishi":
+            try:
+                print("\nRishi :", formatting.for_terminal(rishi_command(client, user_input, model=model)))
+            except (CommandError, ToolboxError) as error:
+                print(f"\n{error}")
+            except OpenAIError as error:
+                _report_ai_error(error, base_url, model)
+            continue
+
+        if user_input.lower().split(" ", 1)[0] in ("/translate", "/tr"):
+            try:
+                print("\n" + translate_command(client, user_input, model=model))
+            except (CommandError, ToolboxError) as error:
+                print(f"\n{error}")
+            except OpenAIError as error:
+                _report_ai_error(error, base_url, model)
+            except KeyboardInterrupt:
+                print("\n(Translation cancelled.)")
+            continue
+
         if user_input.lower().split(" ", 1)[0] == "/export":
             try:
                 print("\n" + export_chat(history, role, user_input))
@@ -4192,6 +5420,9 @@ def parse_arguments(argv=None):
     parser.add_argument("--no-memory", action="store_true", help="answer every message on its own")
     parser.add_argument("--no-welcome", action="store_true", help="skip the AI-written welcome message")
     parser.add_argument("--model", help="AI model to use, e.g. gpt-6-luna or qwen3.5:4b (see /model list)")
+    parser.add_argument("--translate", metavar="LANGUAGE",
+                        help="translation mode: translate every line into LANGUAGE (e.g. tamil or hindi,french); "
+                             "with --ask, translate that text once and exit")
     return parser.parse_args(argv)
 
 
@@ -4650,6 +5881,20 @@ def main(argv=None):
     except ToolboxError as error:
         print(f"Could not read Input_Files: {error}")
         report = None
+    if options.translate:                # translation mode (or one translation with --ask)
+        try:
+            if options.ask:
+                print(translate_command(client, f"/translate to {options.translate.replace(' ', '_')} "
+                                                f"{options.ask.strip()}", model=model))
+            else:
+                translate_loop(client, model, options.translate)
+        except (CommandError, ToolboxError) as error:
+            print(f"Translation failed: {error}")
+            return 1
+        except OpenAIError as error:
+            print(f"The AI could not translate: {str(error)[:200]}")
+            return 1
+        return 0
     if options.ask:
         question = options.ask.strip()
         if not question:

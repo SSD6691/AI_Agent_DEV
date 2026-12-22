@@ -1,0 +1,13 @@
+# requirements-indictrans.txt
+#
+# OPTIONAL: the offline translator IndicTrans2 (toolbox/indictrans.py) - 22 Indian languages and English,
+# free, no tokens. About 250 MB of packages (CPU build of PyTorch) plus about 1.2 GB of models, which are
+# downloaded separately (/engines download, or Admin -> Translation engines) after accepting the model terms on
+# huggingface.co and setting HF_TOKEN. Everything else in the app works without these packages.
+#
+#   pip install -r requirements-indictrans.txt
+#
+# For an NVIDIA GPU, install the CUDA build of PyTorch instead (see https://pytorch.org/get-started/locally/).
+torch==2.16.0
+transformers==5.27.1
+sentencepiece==0.2.3

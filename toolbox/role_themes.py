@@ -3,8 +3,9 @@ toolbox/role_themes.py
 
 Page looks that follow the role the assistant plays: background, colours, fonts and font size.
 A chef gets warm oranges, a doctor calm greens, an astronaut a dark starry page, a programmer
-an editor-like dark theme, a pirate sea blues ... (25 looks - one for every avatar theme in
-toolbox/avatar.py, so the page and the avatar always match).
+an editor-like dark theme, a pirate sea blues, a Rishi a parchment page with a palm-leaf pattern ... (26 looks -
+one for every avatar theme in toolbox/avatar.py, so the page and the avatar always match; the superhero looks
+and the Vedic dusk look are added by toolbox/hero_themes.py and toolbox/vedic_theme.py).
 
 How it works
   - THEMES holds a small palette per look (background, surface, text, accent, header gradient)
@@ -20,7 +21,7 @@ How it works
   - mode "standard" keeps the normal look (only the font size applies); mode "role" = match the role.
 
 Main functions:
-  theme_keys()                              -> list of the 25 keys
+  theme_keys()                              -> list of the 26 everyday keys (not hero_* / vedic_*)
   get_theme(key)                            -> finalised palette dict (unknown key -> "assistant")
   contrast_ratio(colour_a, colour_b)        -> float (1-21)
   check_theme(theme)                        -> list of contrast problems (empty = all good)
@@ -94,6 +95,10 @@ THEMES = {
               "hero": ("#991B1B", "#B91C1C", "#166534"), "heading": "Mountains of Christmas", "body": "Nunito"},
     "student": {"bg": "#F0F9FF", "bg2": "#E0F2FE", "surface": "#FFFFFF", "text": "#0B2545", "accent": "#1D4ED8",
                 "hero": ("#1E40AF", "#2563EB", "#C2410C"), "heading": "Fredoka", "body": "Nunito"},
+    # the Vedic dawn look ("Prabhata"): parchment, saffron and turmeric, a faint palm-leaf manuscript pattern
+    "rishi": {"bg": "#FBF3E4", "bg2": "#F3E2C3", "surface": "#FFFBF2", "text": "#2B1A0E", "accent": "#B4530A",
+              "hero": ("#6B1E1E", "#B4530A", "#A16207"), "heading": "Tiro Devanagari Sanskrit", "body": "Noto Sans",
+              "pattern": "palm_leaf", "radius": "round"},
 }
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
@@ -227,7 +232,7 @@ def theme_keys():
     Returns:
         list[str]: The keys.
     """
-    return list(THEMES)
+    return [key for key in THEMES if not key.startswith(("hero_", "vedic_"))]
 
 
 def get_theme(key):
@@ -242,6 +247,12 @@ def get_theme(key):
                "accent_hover", "link", "chip_bg", "chip_text", "border", "hero" (3 colours),
                "heading_font", "body_font"}
     """
+    if isinstance(key, str) and key.startswith("vedic_") and key not in THEMES:
+        try:                                            # the Vedic dusk look lives in toolbox/vedic_theme.py
+            from toolbox import vedic_theme
+            vedic_theme.register()
+        except Exception:
+            pass
     if isinstance(key, str) and key.startswith("hero_") and key not in THEMES:
         try:                                            # superhero looks live in toolbox/hero_themes.py
             from toolbox import hero_themes
@@ -331,7 +342,8 @@ def _fallback(name):
     Returns:
         str: The generic family.
     """
-    if name in ("Lora", "Merriweather", "Playfair Display", "Libre Baskerville", "Bitter", "Cinzel"):
+    if name in ("Lora", "Merriweather", "Playfair Display", "Libre Baskerville", "Bitter", "Cinzel",
+                "Tiro Devanagari Sanskrit"):
         return "serif"
     if name in ("JetBrains Mono", "Special Elite"):
         return "monospace"
@@ -352,7 +364,8 @@ def _google_fonts_url(fonts):
     """
     families = "&".join(f"family={quote_plus(name)}:wght@400;600;700" if name not in
                         ("Pirata One", "Special Elite", "Pacifico", "Bangers", "Bebas Neue", "Righteous",
-                         "Mountains of Christmas", "Russo One", "Audiowide") else f"family={quote_plus(name)}"
+                         "Mountains of Christmas", "Russo One", "Audiowide", "Tiro Devanagari Sanskrit")
+                        else f"family={quote_plus(name)}"
                         for name in dict.fromkeys(fonts))
     return f"https://fonts.googleapis.com/css2?{families}&display=swap"
 
@@ -379,11 +392,11 @@ def css(key, font_size="medium", mode="role"):
     h1, h2, h3 = t["hero"]
     shadow = mix(t["accent"], WHITE if t["dark"] else BLACK, 0.1)
     pattern = ""
-    if t.get("pattern"):                               # superhero looks: a faint original pattern on the page
+    if t.get("pattern"):                               # hero and Vedic looks: a faint original pattern on the page
         try:
-            from toolbox import hero_themes
-            uri = hero_themes.pattern_uri(t["pattern"], WHITE if t["dark"] else t["accent"],
-                                          0.10 if t["dark"] else 0.09)
+            from toolbox import hero_themes, vedic_theme
+            maker = vedic_theme.pattern_uri if t["pattern"] in vedic_theme.PATTERN_KINDS else hero_themes.pattern_uri
+            uri = maker(t["pattern"], WHITE if t["dark"] else t["accent"], 0.10 if t["dark"] else 0.09)
             pattern = f'url("{uri}") repeat, ' if uri else ""
         except Exception:
             pattern = ""
@@ -426,6 +439,11 @@ def css(key, font_size="medium", mode="role"):
   {{background: {t["surface"]}; border-color: {t["border"]};}}
 [data-testid="stChatInputTextArea"] {{color: {t["text"]}; caret-color: {t["text"]};}}
 [data-testid="stChatInputTextArea"]::placeholder {{color: {t["muted"]};}}
+[data-testid="stTextArea"] textarea, [data-testid="stTextInput"] input, [data-testid="stNumberInput"] input,
+[data-baseweb="textarea"], [data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="select"] > div
+  {{background: {t["surface"]}; color: {t["text"]}; border-color: {t["border"]};}}
+[data-testid="stTextArea"] textarea::placeholder, [data-testid="stTextInput"] input::placeholder
+  {{color: {t["muted"]}; opacity: 1;}}
 .hero {{background: linear-gradient(120deg, {h1} 0%, {h2} 55%, {h3} 100%);
   box-shadow: 0 12px 30px {shadow}55;}}
 .hero h1 {{font-family: {heading}; color: {WHITE};}}

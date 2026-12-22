@@ -22,7 +22,8 @@ What this file provides:
 Themes (detected from the role text, earliest keyword wins):
     assistant (robot, the default), teacher, professor, pirate, doctor, nurse, chef, scientist,
     detective, wizard, astronaut, lawyer, artist, musician, coach, programmer, accountant,
-    king, queen, ninja, superhero, farmer, writer, santa, student.
+    king, queen, ninja, superhero, farmer, writer, santa, student, rishi (a Vedic sage: top-knot,
+    long white beard, tilak, rudraksha beads, ochre shawl - an original drawing).
 
 Expressions:
     idle (blinks, gently bobs), thinking (eyes up, animated dots), reading (glasses, a page),
@@ -163,6 +164,22 @@ ACCESSORIES = {
              'stroke="#78350F" stroke-width="2"/><ellipse cx="158" cy="162" rx="4" ry="2" fill="#22C55E"/>',
     "book": '<rect x="132" y="160" width="36" height="28" rx="3" fill="{accent}"/>'
             '<line x1="150" y1="160" x2="150" y2="188" stroke="#FFFFFF" stroke-width="1.5"/>',
+    # --- the Rishi (Vedic sage): an original drawing ---
+    "shawl": '<path d="M36,176 Q66,140 118,140 L152,204 L92,204 Z" fill="#F59E0B" fill-opacity="0.92"/>'
+             '<path d="M44,170 Q72,146 112,146" fill="none" stroke="#B45309" stroke-width="2" stroke-dasharray="4 3"/>',
+    "rudraksha": '<circle cx="60" cy="142.0" r="3" fill="{accent}"/><circle cx="68" cy="159.3" r="3" fill="{accent}"/><circle cx="76" cy="172.7" r="3" fill="{accent}"/><circle cx="84" cy="182.3" r="3" fill="{accent}"/><circle cx="92" cy="188.1" r="3" fill="{accent}"/><circle cx="100" cy="190.0" r="3" fill="{accent}"/><circle cx="108" cy="188.1" r="3" fill="{accent}"/><circle cx="116" cy="182.3" r="3" fill="{accent}"/><circle cx="124" cy="172.7" r="3" fill="{accent}"/><circle cx="132" cy="159.3" r="3" fill="{accent}"/><circle cx="140" cy="142.0" r="3" fill="{accent}"/>',
+    "long_beard": '<path d="M62,100 Q58,150 82,176 Q100,192 118,176 Q142,150 138,100 Q122,130 100,130 Q78,130 62,100 Z" '
+                  'fill="{main}"/><path d="M86,120 Q100,112 114,120" fill="none" stroke="#D6D3D1" stroke-width="3"/>'
+                  '<path d="M92,142 Q100,162 95,180 M108,142 Q100,162 105,180" fill="none" stroke="#D6D3D1" '
+                  'stroke-width="1.5"/>',
+    "tilak": '<path d="M88,66 L112,66 M87,70.5 L113,70.5 M88,75 L112,75" stroke="#FAFAF9" stroke-width="2.4" '
+             'stroke-linecap="round"/><circle cx="100" cy="70.5" r="2.6" fill="#DC2626"/>',
+    "jata": '<path d="M58,92 C53,122 60,142 72,152 L78,148 C67,130 64,112 63,92 Z" fill="{main}"/>'
+            '<path d="M142,92 C147,122 140,142 128,152 L122,148 C133,130 136,112 137,92 Z" fill="{main}"/>'
+            '<ellipse cx="100" cy="42" rx="22" ry="17" fill="{main}"/>'
+            '<path d="M81,44 Q100,26 119,44" fill="none" stroke="#A8A29E" stroke-width="1.8"/>'
+            '<path d="M86,36 Q100,50 114,36" fill="none" stroke="#A8A29E" stroke-width="1.4"/>'
+            '<rect x="89" y="56" width="22" height="5" rx="2.5" fill="#B45309"/>',
 }
 
 # Props for the EXPRESSIONS (animated classes are defined in _STYLE)
@@ -272,6 +289,11 @@ THEMES = {
     "student": {"label": "Student", "emoji": "🧑‍🎓", "bg": ("#E0F2FE", "#93C5FD"), "outfit": "#F97316",
                 "accent": "#2563EB", "head": ("cap_backwards",), "props": ("book",),
                 "keywords": ("student", "pupil", "learner", "kid", "child", "teenager")},
+    "rishi": {"label": "Rishi (Vedic sage)", "emoji": "🪔", "bg": ("#FDE7C4", "#F2B35E"), "outfit": "#C2410C",
+              "main": "#F5F5F4", "accent": "#7C2D12", "hair": False, "face_under": ("long_beard",),
+              "face": ("tilak",), "head": ("jata",), "outfit_items": ("shawl", "rudraksha"),
+              "keywords": ("rishi", "sage", "guru", "yogi", "sadhu", "muni", "acharya", "swami", "vedic", "pandit",
+                           "monk", "saint")},
 }
 
 # Keywords that name a TOPIC rather than a person: a person word in the same role wins over them

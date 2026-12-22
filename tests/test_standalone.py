@@ -83,7 +83,7 @@ code = ("import sys; [sys.modules.__setitem__(m, None) for m in "
         "('assistant_4','assistant_3','assistant_2','assistant','hello_ai')]; import assistant_5 as a; "
         "print(len(a.TOOLS), a.TOOLBOX_IMPORT_ERROR)")
 r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=120)
-check("imports alone", r.stdout.strip(), "24 None")
+check("imports alone", r.stdout.strip(), "32 None")
 if r.returncode:
     print(r.stderr[-1500:])
 source = open(os.path.join(ROOT, "assistant_5.py"), encoding="utf-8").read()
@@ -200,7 +200,7 @@ check("one-shot role", "You are a teacher" in client.requests[0][0]["content"], 
 opts = a5.parse_arguments(["--ask", "What is AI?", "--role", "a pirate", "--no-memory", "--no-welcome"])
 check("arguments", (opts.ask, opts.role, opts.no_memory, opts.no_welcome), ("What is AI?", "a pirate", True, True))
 check("arguments default", vars(a5.parse_arguments([])), {"ask": None, "role": None, "no_memory": False, "no_welcome": False,
-                                                             "model": None})
+                                                             "model": None, "translate": None})
 
 
 def session(inputs, script, memory=True):

@@ -16,6 +16,12 @@ Tabs:
                         server, installed models (delete) and downloads with live progress, GPU and disk.
     E-mail            - the mail settings (password never shown), the outbox (e-mails saved while
                         SMTP is not set up) and a test e-mail.
+    Literature        - the free public-domain texts of the literature catalogue: status and download
+                        (parallel, with a progress bar; recorded in the audit log).
+    Languages         - translations by language pair and engine; the latest literature questions.
+    Translation engines - fonts for downloads (the optional Chinese / Japanese / Korean ... fonts), and the
+                        optional offline translator IndicTrans2: packages, token, models, device and
+                        downloading the models (both recorded in the audit log).
 
 Accounts become admins through ADMIN_EMAILS (comma-separated e-mails in the secrets / .env) or
 here, by another admin. This file is run by st.navigation (app.py) as a page script.
@@ -23,7 +29,8 @@ here, by another admin. This file is run by st.navigation (app.py) as a page scr
 
 import streamlit as st
 
-from toolbox import ToolboxError, auth, database, mailer, quotas
+from toolbox import ToolboxError, auth, database, indictrans, mailer, quotas
+from toolbox.literature import texts as literature_texts
 from webui import models as model_ui, session
 
 
@@ -353,6 +360,155 @@ def email_tab(admin):
                 st.text(message["text"])
 
 
+def literature_tab(admin):
+    """
+    The free public-domain texts of the literature catalogue: which are downloaded, and downloading them.
+
+    Inputs:
+        admin (dict): The signed-in admin.
+
+    Returns:
+        None.
+    """
+    rows = literature_texts.text_status()
+    st.caption("Only public-domain texts are offered (Project Gutenberg). They are saved in data/literature on "
+               "this server, which is never committed. Visitors search them in Anuvāda → Literature.")
+    st.dataframe([{"text": r["title"], "language": r["language"], "works": ", ".join(r["works"]) or "related",
+                   "downloaded": "✓" if r["present"] else "–", "KB": r["bytes"] // 1024} for r in rows],
+                 hide_index=True, key="lit_admin_table")
+    again = st.checkbox("Download again even if present", key="lit_admin_force")
+    if st.button("Download the free texts", icon=":material/download:", key="lit_admin_download"):
+        wanted = [r["id"] for r in rows if not r["own"] and (again or not r["present"])]
+        if not wanted:
+            st.info("Everything is already downloaded.")
+            return
+        bar = st.progress(0.0, text="Downloading…")
+        done = []
+
+        def progress(result):
+            """Advance the bar. Inputs: one download result. Returns: None."""
+            done.append(result)
+            bar.progress(len(done) / len(wanted), text=f"{len(done)} of {len(wanted)}: {result['id']}")
+
+        results = literature_texts.download_texts(wanted, force=again, on_progress=progress)
+        failed = [r for r in results if r["status"] == "error"]
+        database.audit(admin["id"], "download_literature",
+                       details=f"{len(results) - len(failed)} ok, {len(failed)} failed")
+        if failed:
+            st.error("; ".join(f"{r['id']}: {r['error']}" for r in failed))
+        else:
+            st.success(f"Downloaded {len(results)} text(s).")
+
+
+def languages_tab():
+    """
+    How the language features are used: translations by language pair and engine, and the latest literature
+    questions (schema 3).
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    stats = database.translation_stats()
+    st.markdown("**Translations** by language pair and engine")
+    if stats:
+        st.dataframe([{"from": r["source"], "to": r["target"], "engine": r["engine"], "translations": r["count"],
+                       "characters": r["characters"], "tokens": r["tokens"]} for r in stats[:200]],
+                     hide_index=True, key="lang_stats")
+    else:
+        st.caption("No translations yet.")
+    questions = database.list_literature_queries(limit=50)
+    st.markdown("**Literature questions** (Ask the Rishi about a work)")
+    if questions:
+        st.dataframe([{"when": _when(q["at"]), "user": q["email"], "work": q["work_id"], "question": q["question"][:120],
+                       "sources": len(q["citations"] or [])} for q in questions], hide_index=True, key="lit_questions")
+    else:
+        st.caption("No literature questions yet.")
+
+
+def fonts_section(admin):
+    """
+    Fonts for downloads: which optional fonts (Chinese, Japanese, Korean, Thai, Sinhala ...) are missing, and
+    downloading them (Indian and Arabic-script fonts are bundled).
+
+    Inputs:
+        admin (dict): The signed-in admin.
+
+    Returns:
+        None.
+    """
+    from toolbox.languages import fonts as font_registry
+    missing = font_registry.missing_fonts()
+    st.markdown("**Fonts for downloads** - the Indian scripts, Urdu and Arabic are bundled. "
+                + (f"{len(missing)} optional font file(s) are missing; until they are downloaded those scripts are "
+                   "left out of PDF and picture downloads." if missing else "Every optional font is downloaded."))
+    if missing and st.button("Download the missing fonts", icon=":material/font_download:", key="fonts_download"):
+        with st.spinner("Downloading fonts (Chinese, Japanese and Korean are 10-20 MB each)…"):
+            results = font_registry.download_fonts()
+        database.audit(admin["id"], "download_fonts",
+                       details=f"{len(results['downloaded'])} ok, {len(results['failed'])} failed")
+        if results["failed"]:
+            st.error("; ".join(f"{name}: {reason[:120]}" for name, reason in results["failed"].items()))
+        else:
+            st.success(f"Downloaded {len(results['downloaded'])} font file(s).")
+    st.divider()
+
+
+def engines_tab(admin):
+    """
+    The translation engines: the optional offline IndicTrans2 (status and model downloads).
+
+    Inputs:
+        admin (dict): The signed-in admin.
+
+    Returns:
+        None.
+    """
+    fonts_section(admin)
+    info = indictrans.status()
+    st.markdown("**IndicTrans2** (AI4Bharat, MIT licence) translates between the 22 Indian languages and English "
+                "on this server, free and offline. In *Auto* mode it is used instead of the small local model "
+                "when OpenAI is not available.")
+    st.dataframe([{"model": name, "direction": which, "downloaded": "✓" if info["models"][which] else "–"}
+                  for which, name in indictrans.MODELS.items()], hide_index=True, key="engines_table")
+    st.caption(f"Packages: {'installed' if info['packages'] else 'missing: ' + ', '.join(info['missing'])} · "
+               f"device: {info['device'] or '-'} · HF_TOKEN: {'set' if info['token'] else 'not set'}")
+    if info["ready"]:
+        st.success(info["reason"])
+    else:
+        st.info(info["reason"])
+    if not info["packages"]:
+        st.code("pip install -r requirements-indictrans.txt", language="bash")
+        return
+    if not info["token"]:
+        st.caption("The models are gated: sign in on huggingface.co, accept the terms on each model page, create a "
+                   "read token and put it in the secrets / .env as HF_TOKEN.")
+    if st.button("Download the IndicTrans2 models", icon=":material/download:", key="engines_download",
+                 disabled=all(info["models"].values())):
+        wanted = [which for which, ok in info["models"].items() if not ok]
+        bar = st.progress(0.0, text="Downloading (about 1.2 GB in total)…")
+        done = []
+
+        def progress(result):
+            """Advance the bar. Inputs: one download result. Returns: None."""
+            done.append(result)
+            bar.progress(len(done) / len(wanted), text=f"{len(done)} of {len(wanted)}: {result['direction']}")
+
+        try:
+            results = indictrans.download_models(wanted, on_progress=progress)
+        except ToolboxError as error:
+            st.error(str(error))
+            return
+        failed = [r for r in results if r["status"] == "error"]
+        database.audit(admin["id"], "download_indictrans", details=f"{len(results) - len(failed)} ok, {len(failed)} failed")
+        if failed:
+            st.error("; ".join(f"{r['direction']}: {r['error']}" for r in failed))
+        else:
+            st.success("Downloaded. IndicTrans2 is ready.")
+
+
 def render():
     """
     Draw the Admin page (stops for non-admins).
@@ -369,11 +525,12 @@ def render():
         st.error("This page is for admins only.")
         st.stop()
     st.title("Admin")
-    tabs = st.tabs(["Overview", "Renewal requests", "Users", "Models", "Audit log", "E-mail"])
+    tabs = st.tabs(["Overview", "Renewal requests", "Users", "Models", "Audit log", "E-mail", "Literature", "Translation engines", "Languages"])
     with tabs[0]:
         overview_tab()
     for tab, part in zip(tabs[1:], (lambda: requests_tab(user), lambda: users_tab(user),
-                                    lambda: model_ui.admin_models_tab(user), audit_tab, lambda: email_tab(user))):
+                                    lambda: model_ui.admin_models_tab(user), audit_tab, lambda: email_tab(user),
+                                    lambda: literature_tab(user), lambda: engines_tab(user), languages_tab)):
         with tab:
             try:
                 part()

@@ -54,6 +54,10 @@ Modules:
                          models with progress (one at a time, cancel/resume), delete models.
     mailer             - sends e-mails (codes, notifications) over SMTP such as Gmail,
                          or saves them to an outbox folder while e-mail is not set up.
+    languages/         - the 22 Indian languages and the world languages: names, scripts,
+                         automatic language detection, transliteration between scripts
+                         (Devanagari, Tamil, Ol Chiki, Meetei Mayek, Urdu ...), native digits,
+                         numbers in words, and the Noto fonts for every script.
 
 Shared rules:
     - Functions RETURN values (numbers, strings, lists, dicts); they never

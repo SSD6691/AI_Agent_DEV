@@ -20,7 +20,9 @@ Which database:
 Tables (see TABLES below for every column):
     users, auth_codes, login_events, token_quotas, token_usage, renewal_requests,
     conversations, messages, tool_calls, uploaded_files, generated_items,
-    learned_tools, audit_log, app_settings (admin choices such as the default AI model), schema_version
+    learned_tools, audit_log, app_settings (admin choices such as the default AI model), translations (who
+    translated what, between which languages, with which engine), literature_queries ("Ask the Rishi about
+    this work"), schema_version
 
 Rules:
     - Every write runs in a transaction. Token usage and the quota deduction are ONE
@@ -69,7 +71,8 @@ except ImportError:                       # pragma: no cover - a project require
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SQLITE_PATH = PROJECT_ROOT / "data" / "assistant5.db"
-SCHEMA_VERSION = 2                        # 2: preferred AI model per account + app_settings
+SCHEMA_VERSION = 3                        # 2: preferred AI model per account + app_settings
+                                          # 3: translations, literature_queries, users.preferred_languages
 DEFAULT_QUOTA = 100_000                   # tokens for a new account (DEFAULT_TOKEN_QUOTA overrides)
 MAX_TEXT = 200_000                        # longest text stored in one column (messages, extracted text)
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+\-']+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
@@ -131,6 +134,7 @@ if SQLALCHEMY_AVAILABLE:
         sa.Column("avatar_settings", sa.JSON),
         sa.Column("preferred_provider", sa.String(16)),                         # auto | openai | ollama
         sa.Column("preferred_model", sa.String(80)),
+        sa.Column("preferred_languages", sa.JSON),                              # last Anuvāda target languages
         sa.Column("created_at", TS, nullable=False),
         sa.Column("last_login_at", TS))
 
@@ -282,6 +286,33 @@ if SQLALCHEMY_AVAILABLE:
         sa.Column("details", sa.JSON),
         sa.Column("at", TS, nullable=False, index=True))
 
+    translations = sa.Table(
+        "translations", metadata,
+        sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+        sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True),
+        sa.Column("channel", sa.String(16), nullable=False),     # web | terminal | chat
+        sa.Column("source", sa.String(40)),                      # detected / chosen language key
+        sa.Column("targets", sa.JSON, nullable=False),           # ["tamil", "french"]
+        sa.Column("engines", sa.JSON),                           # ["OpenAI gpt-6-luna", "IndicTrans2 (offline)"]
+        sa.Column("characters", sa.Integer, nullable=False),
+        sa.Column("tokens", sa.Integer, nullable=False, default=0),
+        sa.Column("seconds", sa.Float),
+        sa.Column("ok", sa.Boolean, nullable=False),
+        sa.Column("source_text", sa.Text),                       # stored like chat messages
+        sa.Column("result_text", sa.Text),
+        sa.Column("at", TS, nullable=False, index=True))
+
+    literature_queries = sa.Table(
+        "literature_queries", metadata,
+        sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+        sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True),
+        sa.Column("work_id", sa.String(80), nullable=False, index=True),
+        sa.Column("question", sa.String(2000), nullable=False),
+        sa.Column("answer", sa.Text),
+        sa.Column("citations", sa.JSON),
+        sa.Column("provider", sa.String(120)),
+        sa.Column("at", TS, nullable=False, index=True))
+
     TABLES = {table.name: table for table in metadata.sorted_tables}
 
 
@@ -424,7 +455,8 @@ def init_db(engine):
 
 
 # Columns added after the first version (table, column, SQL type) - older databases get them automatically
-_ADDED_COLUMNS = [("users", "preferred_provider", "VARCHAR(16)"), ("users", "preferred_model", "VARCHAR(80)")]
+_ADDED_COLUMNS = [("users", "preferred_provider", "VARCHAR(16)"), ("users", "preferred_model", "VARCHAR(80)"),
+                  ("users", "preferred_languages", "JSON")]
 
 
 def _upgrade(engine):
@@ -667,7 +699,8 @@ def get_user_by_email(email, engine=None):
 
 
 _USER_FIELDS = {"password_hash", "is_verified", "role", "status", "display_name", "preferred_role", "theme_mode",
-                "font_size", "avatar_settings", "last_login_at", "preferred_provider", "preferred_model"}
+                "font_size", "avatar_settings", "last_login_at", "preferred_provider", "preferred_model",
+                "preferred_languages"}
 
 
 def update_user(user_id, **fields):
@@ -2026,4 +2059,132 @@ def list_audit(limit=200, engine=None):
     query = (sa.select(audit_log, users.c.email.label("actor_email"))
              .select_from(audit_log.outerjoin(users, users.c.id == audit_log.c.actor_id))
              .order_by(audit_log.c.id.desc()).limit(_int(limit, "limit", 1)))
+    return _run(engine, lambda c: _rows(c.execute(query)))
+
+
+# ---------------------------------------------------------------------------
+# Languages (schema 3): translations and literature questions
+# ---------------------------------------------------------------------------
+MAX_STORED_TEXT = 20000
+
+
+def record_translation(user_id, channel, source, targets, engines, characters, tokens=0, seconds=None, ok=True,
+                       source_text=None, result_text=None, engine=None):
+    """
+    Record one translation (who, which languages, which engine, how big; the texts are stored like chat messages).
+
+    Inputs:
+        user_id (int):          The user.
+        channel (str):          "web", "terminal" or "chat".
+        source (str | None):    The source language key.
+        targets (list[str]):    Target language keys / names.
+        engines (list[str]):    Engine labels used.
+        characters (int):       Length of the source text.
+        tokens (int):           Tokens used.
+        seconds (float | None): Time taken.
+        ok (bool):              Whether every part was translated.
+        source_text (str | None): The original text.
+        result_text (str | None): The translations, formatted.
+        engine (Engine | None): Database engine.
+
+    Returns:
+        int: The new row's id.
+    """
+    values = {"user_id": _int(user_id, "user_id", 1), "channel": _text(channel, 16) or "web",
+              "source": _text(source, 40) or None, "targets": [str(t)[:40] for t in (targets or [])][:40],
+              "engines": [str(e)[:120] for e in (engines or [])][:10], "characters": _int(characters, "characters"),
+              "tokens": _int(tokens or 0, "tokens"), "seconds": float(seconds) if seconds is not None else None,
+              "ok": bool(ok), "source_text": _text(source_text, MAX_STORED_TEXT) if source_text else None,
+              "result_text": _text(result_text, MAX_STORED_TEXT) if result_text else None, "at": _now()}
+    return _run(engine, lambda c: c.execute(translations.insert().values(**values)).inserted_primary_key[0])
+
+
+def list_translations(user_id=None, limit=50, engine=None):
+    """
+    Recent translations (newest first).
+
+    Inputs:
+        user_id (int | None):   Only this user's (None = everyone's, for admins).
+        limit (int):            Most rows.
+        engine (Engine | None): Database engine.
+
+    Returns:
+        list[dict]: Rows plus "email".
+    """
+    query = (sa.select(translations, users.c.email).select_from(translations.join(users, users.c.id == translations.c.user_id))
+             .order_by(translations.c.id.desc()).limit(_int(limit, "limit", 1)))
+    if user_id is not None:
+        query = query.where(translations.c.user_id == user_id)
+    return _run(engine, lambda c: _rows(c.execute(query)))
+
+
+def translation_stats(since=None, engine=None):
+    """
+    Translations by language pair and engine (for the admin page).
+
+    Inputs:
+        since (datetime | None): Only translations after this time.
+        engine (Engine | None):  Database engine.
+
+    Returns:
+        list[dict]: {"source", "target", "engine", "count", "characters", "tokens"}, most used first.
+    """
+    query = sa.select(translations.c.source, translations.c.targets, translations.c.engines,
+                      translations.c.characters, translations.c.tokens)
+    if since is not None:
+        query = query.where(translations.c.at >= since)
+    rows = _run(engine, lambda c: _rows(c.execute(query)))
+    totals = {}
+    for row in rows:
+        targets = row["targets"] or []
+        engine_name = ", ".join(row["engines"] or []) or "?"
+        for target in targets:
+            key = (row["source"] or "?", target, engine_name)
+            entry = totals.setdefault(key, {"source": key[0], "target": key[1], "engine": key[2], "count": 0,
+                                            "characters": 0, "tokens": 0})
+            entry["count"] += 1
+            entry["characters"] += row["characters"] or 0
+            entry["tokens"] += (row["tokens"] or 0) // max(1, len(targets))
+    return sorted(totals.values(), key=lambda e: (-e["count"], e["source"], e["target"]))
+
+
+def record_literature_query(user_id, work_id, question, answer=None, citations=None, provider=None, engine=None):
+    """
+    Record one "Ask the Rishi about this work" question.
+
+    Inputs:
+        user_id (int):            The user.
+        work_id (str):            The catalogue work id.
+        question (str):           The question.
+        answer (str | None):      The answer.
+        citations (list | None):  The passages cited.
+        provider (str | None):    The AI that answered.
+        engine (Engine | None):   Database engine.
+
+    Returns:
+        int: The new row's id.
+    """
+    values = {"user_id": _int(user_id, "user_id", 1), "work_id": _text(str(work_id or "").strip(), 80),
+              "question": _text(str(question or "").strip(), 2000), "answer": _text(answer, MAX_STORED_TEXT) if answer else None,
+              "citations": [str(c)[:200] for c in (citations or [])][:20], "provider": _text(provider, 120) or None,
+              "at": _now()}
+    if not values["work_id"] or not values["question"]:
+        raise ToolboxError("A literature question needs a work and a question.")
+    return _run(engine, lambda c: c.execute(literature_queries.insert().values(**values)).inserted_primary_key[0])
+
+
+def list_literature_queries(limit=50, engine=None):
+    """
+    Recent literature questions (newest first), with the asker's email.
+
+    Inputs:
+        limit (int):            Most rows.
+        engine (Engine | None): Database engine.
+
+    Returns:
+        list[dict]: Rows plus "email".
+    """
+    query = (sa.select(literature_queries, users.c.email)
+             .select_from(literature_queries.join(users, users.c.id == literature_queries.c.user_id))
+             .order_by(literature_queries.c.id.desc()).limit(_int(limit, "limit", 1)))
     return _run(engine, lambda c: _rows(c.execute(query)))

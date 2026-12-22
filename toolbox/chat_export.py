@@ -16,7 +16,10 @@ What happens in this file:
      - Generated passwords and PINs are left out by default (hide_secrets=False keeps them).
      - Formulas become readable text (x² + y², √2 ...); the HTML file keeps them and draws them with KaTeX.
      - QR codes are included as pictures (docx, pdf, xlsx, pptx, html, md, json, images).
-     - Emoji are dropped in PDF and image files (the bundled DejaVu font has no emoji).
+     - Emoji are dropped in PDF and image files (the bundled fonts have no emoji).
+     - Every script prints correctly (toolbox/text_render.py): PDFs use HarfBuzz shaping with the Noto fonts as
+       fallbacks (Indian scripts joined, Urdu right to left); in pictures, lines in those scripts are drawn by
+       resvg. Chinese / Japanese / Korean need their fonts downloaded first.
      - The look follows the chat's role: a superhero's colours (e.g. Batman's dark and gold) or the
        role's own look, in DOCX, PDF, HTML, PPTX and image files.
      - Pictures (png/jpeg) longer than one page come as a .zip of numbered pages.
@@ -35,7 +38,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from toolbox import ToolboxError, formatting, role_themes
+from toolbox import ToolboxError, formatting, role_themes, text_render
 
 try:                                                   # hero looks register themselves on import
     from toolbox import hero_themes
@@ -756,6 +759,10 @@ def to_pdf(chat, messages):
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_font("DejaVu", "", str(FONT_REGULAR))
     pdf.add_font("DejaVu", "B", str(FONT_BOLD))
+    try:
+        fonts = text_render.setup_pdf(pdf, [chat["title"]] + [m["text"] for m in messages])
+    except Exception:                                  # without extra fonts the PDF still prints Latin text
+        fonts = {"scripts": {}}
     pdf.set_title(no_emoji(chat["title"]))
     pdf.add_page()
     pdf.set_fill_color(*_rgb(c["hero"][0]))
@@ -779,13 +786,35 @@ def to_pdf(chat, messages):
         pdf.set_font("DejaVu", "", 10.5)
         pdf.set_text_color(30, 30, 30)
         text = no_emoji(plain_text(message["text"]) if message["who"] != "command" else message["text"])
-        pdf.multi_cell(0, 5.5, text or " ", new_x="LMARGIN", new_y="NEXT")
+        for line in (text or " ").split("\n"):        # each line in its own script's font
+            family = text_render.pdf_family(line, fonts["scripts"])
+            pdf.set_font(family, "", 10.5)
+            align = "R" if family != "DejaVu" and text_render.is_rtl_line(line) else "L"
+            pdf.multi_cell(0, 5.5 if family == "DejaVu" else 6.5, line or " ", align=align, new_x="LMARGIN",
+                           new_y="NEXT")
         for png in message["qr"]:
             if pdf.get_y() > pdf.h - 60:
                 pdf.add_page()
             pdf.image(io.BytesIO(png), x=pdf.l_margin, w=40)
         pdf.ln(3)
     return bytes(pdf.output())
+
+
+def _width(draw, text, font):
+    """
+    The width of a text in pixels: Pillow for Latin / Greek / Cyrillic, the script's own font otherwise.
+
+    Inputs:
+        draw (ImageDraw.ImageDraw): For measuring.
+        text (str):                 The text.
+        font (ImageFont):           The Latin font.
+
+    Returns:
+        float: The width.
+    """
+    if text_render.needs_shaping(text):
+        return text_render.measure(text, getattr(font, "size", 26))
+    return draw.textlength(text, font=font)
 
 
 def _wrap_pixels(draw, text, font, width):
@@ -806,14 +835,14 @@ def _wrap_pixels(draw, text, font, width):
         words, line = paragraph.split(" "), ""
         for word in words:
             trial = f"{line} {word}" if line else word
-            if draw.textlength(trial, font=font) <= width:
+            if _width(draw, trial, font) <= width:
                 line = trial
                 continue
             if line:
                 lines.append(line)
-            while draw.textlength(word, font=font) > width and len(word) > 1:   # very long words are cut
+            while _width(draw, word, font) > width and len(word) > 1:   # very long words are cut
                 cut = len(word)
-                while cut > 1 and draw.textlength(word[:cut], font=font) > width:
+                while cut > 1 and _width(draw, word[:cut], font) > width:
                     cut -= 1
                 lines.append(word[:cut])
                 word = word[cut:]
@@ -881,7 +910,13 @@ def to_images(chat, messages, fmt="png"):
             draw.text((margin + 24, y + 12), no_emoji(_speaker(message)), font=bold,
                       fill=_rgb(c["accent"] if not c["dark"] else c["text"]))
             for number, line in enumerate(chunk):
-                draw.text((margin + 24, y + 52 + number * line_height), line, font=font, fill=_rgb(c["text"]))
+                where = (margin + 24, y + 52 + number * line_height)
+                shaped = text_render.shaped_line(line, 26, _rgb(c["text"])) if text_render.needs_shaping(line) else None
+                if shaped is not None:                 # Indian scripts, Urdu, CJK ...: drawn by resvg
+                    left = where[0] if not text_render.is_rtl_line(line) else width - margin - 24 - shaped.width
+                    page.paste(shaped, (left, where[1] - 10), shaped)
+                else:
+                    draw.text(where, line, font=font, fill=_rgb(c["text"]))
             y += box + 18
             position += len(chunk)
             if not chunk:
