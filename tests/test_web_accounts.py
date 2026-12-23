@@ -55,6 +55,7 @@ logging.getLogger("streamlit").setLevel(logging.ERROR)
 TEMP = tempfile.mkdtemp(prefix="assistant5_accounts_test_")
 os.environ["DATABASE_URL"] = f"sqlite:///{(Path(TEMP) / 'accounts.db').as_posix()}"
 os.environ["MAIL_OUTBOX_DIR"] = str(Path(TEMP) / "outbox")
+os.environ["MAIL_OUTBOX_ONLY"] = "1"                  # never send real e-mail, whatever .env says
 os.environ["AUTH_SECRET"] = "accounts-test-secret"
 os.environ["ADMIN_EMAILS"] = "boss@example.com"
 for name in ("SMTP_USER", "SMTP_PASSWORD", "SHOW_CODES_WITHOUT_EMAIL", "DEFAULT_TOKEN_QUOTA"):
@@ -229,6 +230,9 @@ try:
     button(at, "Create account").click().run()
     check("account created, waiting for the code", at.session_state.get("signin_verify_email"), "alex@example.com")
     check("outbox notice", "outbox" in text_of(at), True)
+    check("honest: no e-mail was sent, no 'on its way'", ("no e-mail was sent" in text_of(at),
+                                                         any("on its way" in str(m.value) for m in at.success)),
+          (True, False))
     field(at, "6-digit code").set_value("000000" if code_for("alex@example.com") != "000000" else "111111")
     button(at, "Confirm and sign in").click().run()
     check("wrong code refused", "not right" in text_of(at), True)
@@ -311,6 +315,8 @@ try:
     # ---------------- Admin ----------------
     check("normal users get no admin rights", again.session_state.admin, False)
     boss_app.switch_page("app_pages/admin.py").run()
+    check("admin banner while e-mail is not set up", any("E-mail is not set up" in str(w.value)
+                                                         for w in boss_app.warning), True)
     check("admin page opens", ("Admin" in text_of(boss_app), [e.value for e in boss_app.exception]), (True, []))
     check("dashboard numbers", any(m.label == "Waiting requests" for m in boss_app.metric), True)
     request_id = pending[0]["id"]

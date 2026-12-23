@@ -20,7 +20,8 @@ Tests for answering questions on the Calculator page (toolbox/question_solver.py
     (toolbox/warmup.py: once per process, WARMUP=off)
   - the page (Streamlit AppTest): example questions → Solve → one card per question in order, LaTeX answers,
     saved in page_results with item numbers; a question only the AI can answer; Excel upload (one question per
-    row); the PDF download; Clear; the "Choose a calculator" tab still works
+    row); the PDF download; Clear; no tabs any more - the calculators are in a collapsed "Browse all" section
+    that still works
 
 How to run (from any folder):  python tests/test_question_solver.py
 It needs no network and no AI model and prints "FAILURES: 0" when everything passes.
@@ -299,7 +300,8 @@ try:
     app.run()
     app.switch_page("app_pages/calculator.py").run()
     check("page runs", [str(e.value)[:200] for e in app.exception], [])
-    check("two tabs", [t.label for t in app.tabs][:2], ["❓ Ask questions", "🧮 Choose a calculator"])
+    check("no Choose-a-calculator tab", [t.label for t in app.tabs if "calculator" in t.label.lower()], [])
+    check("Browse all calculators section", any("Browse all 1,070 calculators" in e.label for e in app.expander), True)
     app.button(key="ask_examples").click().run()
     check("solve button counts the questions", app.button(key="ask_solve").label, "Solve 6 question(s)")
     app.button(key="ask_solve").click().run()
@@ -333,7 +335,7 @@ try:
     app.button(key="ask_clear").click().run()
     check("cleared", app.session_state["ask_answers"], [])
     next(b for b in app.main.button if b.label == "Calculate").click().run()
-    check("Choose a calculator still works", ([str(e.value)[:200] for e in app.exception],
+    check("Browse all calculators still works", ([str(e.value)[:200] for e in app.exception],
                                               app.session_state["calc_result"] is not None), ([], True))
 except Exception as error:                                    # an unexpected crash counts as a failure
     import traceback

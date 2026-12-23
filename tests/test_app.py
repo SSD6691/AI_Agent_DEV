@@ -56,6 +56,7 @@ logging.getLogger("streamlit").setLevel(logging.ERROR)
 DB_FOLDER = tempfile.mkdtemp(prefix="assistant5_app_test_")
 os.environ["DATABASE_URL"] = f"sqlite:///{(Path(DB_FOLDER) / 'app.db').as_posix()}"
 os.environ["MAIL_OUTBOX_DIR"] = str(Path(DB_FOLDER) / "outbox")
+os.environ["MAIL_OUTBOX_ONLY"] = "1"                  # never send real e-mail, whatever .env says
 for name in ("SMTP_USER", "SMTP_PASSWORD", "ADMIN_EMAILS", "SHOW_CODES_WITHOUT_EMAIL"):
     os.environ.pop(name, None)
 from streamlit.testing.v1 import AppTest

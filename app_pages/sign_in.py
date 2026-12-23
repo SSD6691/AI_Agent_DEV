@@ -23,7 +23,8 @@ from webui import session
 
 def show_delivery(result):
     """
-    Tell the visitor where their code went (and show it only in local test mode).
+    Tell the visitor where their code went (and show it only in local test mode): "sent" only when the e-mail
+    really went out, with a reminder to look in the spam folder; a clear warning when e-mail is not set up.
 
     Inputs:
         result (dict): An auth result with "message", "delivery" and maybe "dev_code".
@@ -31,11 +32,14 @@ def show_delivery(result):
     Returns:
         None.
     """
-    st.success(result.get("message") or "A code is on its way to your e-mail.")
     if result.get("delivery") == "outbox":
-        st.info("E-mail sending is not set up on this server yet, so the code was saved in the server's "
-                "outbox folder (data/outbox) instead of being sent. Ask the app owner, or set SMTP_USER and "
-                "SMTP_PASSWORD.")
+        st.warning("E-mail sending is not set up on this server yet, so **no e-mail was sent** – the code was saved "
+                   "in the server's outbox (data/outbox). Please ask the app owner to set up e-mail.",
+                   icon=":material/mail_lock:")
+    else:
+        st.success(result.get("message") or "A code is on its way to your e-mail.", icon=":material/mark_email_read:")
+        st.caption(f"📬 It usually arrives within a minute. Not there? Look in **Spam** or **Promotions**, then press "
+                   f"*Send a new code* (after {auth.RESEND_SECONDS} s). The code works for {auth.CODE_MINUTES} minutes.")
     if result.get("dev_code"):
         st.info(f"Local test mode: your code is **{result['dev_code']}**")
 
@@ -269,7 +273,8 @@ def render():
     with tabs[3]:
         reset_tab()
     if not mailer.is_configured():
-        st.caption("ℹ️ E-mail sending is not set up on this server yet: codes go to the server's outbox folder.")
+        st.warning("E-mail sending is not set up on this server yet: sign-up and login codes cannot be e-mailed. "
+                   "Sign in with a password, or ask the app owner.", icon=":material/mail_lock:")
     st.caption("Signing in with a password or code lasts while this tab is open; refreshing the page signs you out."
                + (" Google sign-in stays signed in." if session.google_configured() else ""))
 

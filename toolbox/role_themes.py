@@ -349,9 +349,9 @@ def _fallback(name):
         str: The generic family.
     """
     if name in ("Lora", "Merriweather", "Playfair Display", "Libre Baskerville", "Bitter", "Cinzel",
-                "Tiro Devanagari Sanskrit"):
+                "Tiro Devanagari Sanskrit", "Cormorant Garamond"):
         return "serif"
-    if name in ("JetBrains Mono", "Special Elite"):
+    if name in ("JetBrains Mono", "Special Elite", "Share Tech Mono", "Roboto Mono"):
         return "monospace"
     if name in ("Caveat", "Pacifico", "Mountains of Christmas"):
         return "cursive"
@@ -370,7 +370,8 @@ def _google_fonts_url(fonts):
     """
     families = "&".join(f"family={quote_plus(name)}:wght@400;600;700" if name not in
                         ("Pirata One", "Special Elite", "Pacifico", "Bangers", "Bebas Neue", "Righteous",
-                         "Mountains of Christmas", "Russo One", "Audiowide", "Tiro Devanagari Sanskrit")
+                         "Mountains of Christmas", "Russo One", "Audiowide", "Tiro Devanagari Sanskrit",
+                         "Share Tech Mono", "Archivo Black")          # fonts with one weight only
                         else f"family={quote_plus(name)}"
                         for name in dict.fromkeys(fonts))
     return f"https://fonts.googleapis.com/css2?{families}&display=swap"

@@ -5743,17 +5743,27 @@ def cmd_tokens(parts):
 
 def guess_provider(name):
     """
-    Which provider a model name belongs to: OpenAI ("gpt-6-luna", "o3 ...") or a local Ollama model.
+    Which provider a model name belongs to: OpenAI ("gpt-6-luna", "o3 ..."), Claude ("claude-…"), Gemini
+    ("gemini-…"), OpenRouter (names ending ":free"), Groq (a Groq catalogue model, e.g. "llama-3.3-70b-versatile"),
+    or a local Ollama model.
 
     Inputs:
         name (str): The model name.
 
     Returns:
-        str: "openai" or "ollama".
+        str: "openai", "anthropic", "gemini", "groq", "openrouter" or "ollama".
     """
     text = str(name or "").strip().lower()
     if model_catalog.openai_info(text) or text.startswith(("gpt-", "chatgpt", "o1", "o3", "o4")):
         return "openai"
+    if text.startswith("claude-"):
+        return "anthropic"
+    if text.startswith(("gemini-", "models/gemini")):
+        return "gemini"
+    if text.endswith(":free"):
+        return "openrouter"
+    if model_catalog.cloud_info("groq", text):
+        return "groq"
     return "ollama"
 
 
@@ -5818,6 +5828,12 @@ def switch_model(name, ask=True):
         if chain.model_of("openai") is None:
             raise CommandError("OpenAI is not set up (OPENAI_API_KEY in .env).")
         if not model_catalog.openai_info(choice):
+            print(f"   (note: {choice} is not in the catalogue - its price is unknown)")
+    elif provider in model_catalog.CLOUD_PROVIDERS:
+        if chain.model_of(provider) is None:
+            key = ai_provider.CLOUD_SETTINGS[provider]["keys"][0]
+            raise CommandError(f"{ai_provider.PROVIDER_NAMES[provider]} is not set up ({key} in .env).")
+        if not model_catalog.cloud_info(provider, choice):
             print(f"   (note: {choice} is not in the catalogue - its price is unknown)")
     else:
         if not model_catalog.is_chat_model("ollama", choice):

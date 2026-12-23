@@ -129,7 +129,7 @@ def look_css(at):
     """
     for element in at.html:
         body = str(getattr(element, "value", "") or getattr(element, "body", ""))
-        if "font-size:" in body and body.lstrip().startswith("<style>"):
+        if "html {font-size:" in body and body.lstrip().startswith("<style>"):   # not the phone styles
             return body
     return ""
 

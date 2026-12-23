@@ -23,7 +23,8 @@ import streamlit as st
 from toolbox import ToolboxError, auth, database, model_catalog, model_policy, ollama_manager
 from webui import session
 
-PROVIDER_LABELS = {"auto": "Automatic", "openai": "OpenAI", "ollama": "Ollama"}
+PROVIDER_LABELS = {"auto": "Automatic", "openai": "OpenAI", "ollama": "Ollama", "anthropic": "Claude",
+                   "gemini": "Gemini", "groq": "Groq", "openrouter": "OpenRouter"}
 
 
 # ---------------------------------------------------------------------------
@@ -155,6 +156,17 @@ def _options(provider, chain, user, policy):
         tuple[list[str], dict]: (model names, name -> label)
     """
     admin = auth.is_admin(user) if user else False
+    if provider in model_catalog.CLOUD_PROVIDERS:      # Claude, Gemini, Groq, OpenRouter: the account's models
+        entry = next((p for p in chain.providers if p.name == provider), None)
+        ids = list(getattr(entry, "model_ids", []) or []) or None
+        rows = model_catalog.cloud_choices(provider, ids)
+        names = [r["name"] for r in rows if model_policy.may_use(user, provider, r["name"], policy)[0]]
+        current = chain.model_of(provider)
+        if current and current not in names and (admin or model_policy.may_use(user, provider, current, policy)[0]):
+            names.insert(0, current)
+        recommended = model_catalog.choose_cloud_model(provider, ids)
+        labels = {n: model_catalog.label(provider, n, recommended=recommended) for n in names}
+        return names, labels
     if provider == "openai":
         ids = _openai_ids(chain)
         recommended = model_catalog.recommend_openai(ids, policy["allowed_openai_models"] or None)
@@ -226,6 +238,15 @@ def _info_card(provider, model):
     Returns:
         None.
     """
+    if provider in model_catalog.CLOUD_PROVIDERS:
+        info = model_catalog.cloud_info(provider, model)
+        if info:
+            money = ("free tier (daily / per-minute limits)" if info["free"] else "billing needed" if info["input"] is None
+                     else f"${info['input']:.2f} in / ${info['output']:.2f} out per 1M tokens")
+            st.caption(f"{info['why']}. {money} (approximate - see the provider's price page).")
+        else:
+            st.caption("Listed by the provider; not in this app's catalogue, so its price is unknown.")
+        return
     if provider == "openai":
         info = model_catalog.openai_info(model)
         if info:
@@ -255,7 +276,10 @@ def model_picker():
         return
     policy = model_policy.settings()
     names = [p.name for p in chain.providers]
-    providers = ["auto"] + [n for n in ("openai", "ollama") if n in names]
+    # a cloud provider is shown only when its key check did not fail (a model switch marks it "not checked yet")
+    ready = {p.name for p in chain.providers if p.name not in model_catalog.CLOUD_PROVIDERS
+             or (p.status or {}).get("available") is not False}
+    providers = ["auto"] + [n for n in ("openai", "ollama", *model_catalog.CLOUD_PROVIDERS) if n in names and n in ready]
     st.markdown("### 🧠 AI model")
     if ss.get("pick_sync"):                    # a finished download asks the picker to show its model
         ss.pick_provider, ss.pick_ollama_model = "ollama", ss.pop("pick_sync")
@@ -390,6 +414,39 @@ def download_progress(apply_model=None):
 # ---------------------------------------------------------------------------
 # Admin page: the Models tab
 # ---------------------------------------------------------------------------
+def cloud_providers_table(chain):
+    """
+    Admin view of the other cloud providers: which keys are set, whether they work, and which model each uses.
+    Providers without a key are placeholders here; visitors never see them.
+
+    Inputs:
+        chain (ProviderChain | None): The admin's chain.
+
+    Returns:
+        None.
+    """
+    from toolbox.ai_provider import CLOUD_SETTINGS
+    providers = {p.name: p for p in (chain.providers if chain is not None else [])}
+    rows = []
+    for name, setting in CLOUD_SETTINGS.items():
+        entry = providers.get(name)
+        if entry is None:
+            state, model = f"placeholder – add {setting['keys'][0]} to .env (or the secrets) and restart", "–"
+        elif (entry.status or {}).get("available"):
+            state, model = "✅ ready – shown to visitors", entry.model or "–"
+        elif (entry.status or {}).get("available") is None:
+            state, model = "key set – not checked yet", entry.model or "–"
+        else:
+            state, model = f"⚠ {(entry.status or {}).get('reason') or 'not available'} – hidden", entry.model or "–"
+        rows.append({"provider": PROVIDER_LABELS.get(name, name), "status": state, "model": model,
+                     "models on the account": len(getattr(entry, "model_ids", []) or []) if entry else 0})
+    st.markdown("#### Cloud providers")
+    st.caption("Claude, Gemini, Groq and OpenRouter appear in the model picker only when their API key is set and "
+               "valid (checked without spending tokens). Choose their model with ANTHROPIC_MODEL, GEMINI_MODEL, "
+               "GROQ_MODEL or OPENROUTER_MODEL, or in the picker.")
+    st.dataframe(rows, hide_index=True, width="stretch", alt="Cloud providers: key status and model")
+
+
 def admin_models_tab(admin):
     """
     Default models, picture model, allowed models, the Ollama server, installed models and downloads.
@@ -410,6 +467,7 @@ def admin_models_tab(admin):
     local_chat = [r["name"] for r in local_rows if r["usable"] and r["installed"]]
     vision = [r["name"] for r in local_rows if r["installed"] and "vision" in r["caps"]]
 
+    cloud_providers_table(chain)
     st.markdown("#### Defaults")
     auto_label = f"Automatic (recommended: {model_catalog.recommend_openai(ids) or '–'})"
     with st.form("model_defaults"):

@@ -82,8 +82,8 @@ import streamlit as st
 
 import assistant_5 as a5
 from toolbox import (APP_NAME, ToolboxError, activity, ai_provider, auth, avatar, chat_export, database, document_reader,
-                     document_search, formatting, hero_themes, personas, quotas, tool_learning)
-from webui import downloads, models as model_ui, session
+                     db_source, document_search, formatting, hero_themes, parallel, personas, quotas, tool_learning)
+from webui import db_input, downloads, models as model_ui, responsive, session
 
 # ---------------------------------------------------------------------------
 # Settings
@@ -207,23 +207,28 @@ def database_ready():
 @st.cache_resource
 def checked_providers():
     """
-    Check the AI providers once per server (OpenAI key/model, Ollama) and remember the result.
+    Check the AI providers once per server (OpenAI key/model, Ollama, and Claude / Gemini / Groq / OpenRouter
+    when their key is set) and remember the result. The checks run at the same time (threads), so several
+    providers do not add up their waiting times.
 
     Inputs:
         None (reads the environment).
 
     Returns:
-        dict: provider name -> {"model": str, "available": bool, "reason": str}; empty if none configured.
+        dict: provider name -> {"model": str, "available": bool, "reason": str, "model_ids": [str]}; empty if
+              none configured.
     """
     try:
         providers = ai_provider.load_providers()
     except ToolboxError:
         return {}
+    outcomes = parallel.map_threads(ai_provider.check_provider, providers)
     results = {}
-    for provider in providers:
-        status = ai_provider.check_provider(provider)
+    for provider, (state, status) in zip(providers, outcomes):
+        if state != "ok":                              # a crashed check counts as "not available"
+            status = {"available": False, "reason": f"check failed ({type(status).__name__})"}
         results[provider.name] = {"model": provider.model, "available": status["available"],
-                                  "reason": status["reason"]}
+                                  "reason": status["reason"], "model_ids": list(getattr(provider, "model_ids", []))}
     return results
 
 
@@ -277,6 +282,7 @@ def visitor_chain():
         if info:
             provider.model = info["model"] or provider.model
             provider.status = {"available": info["available"], "reason": info["reason"]}
+            provider.model_ids = list(info.get("model_ids") or [])
             if not info["available"]:
                 provider.cooldown_until = time.time() + ai_provider.STICKY_SECONDS
     if not providers:
@@ -1144,7 +1150,8 @@ def qr_pdf(png):
 def files_panel():
     """
     The "📁 Your files" part of the left panel (Chat page only): upload any number of files (every type the
-    document reader supports), see them, delete one or all.
+    document reader supports), add a database table as a CSV file (read-only, webui/db_input.py), see them,
+    delete one or all.
 
     Inputs:
         None (reads and updates the session).
@@ -1191,6 +1198,16 @@ def files_panel():
     for name, message in overview["errors"].items():
         st.markdown(f'<span class="chip bad">⚠ {html.escape(name)}</span>', unsafe_allow_html=True)
         st.caption(html.escape(message[:160]))
+    with st.expander("🗄️ Add a table from a database", expanded=False):
+        found = db_input.database_box("chat", "a data file")
+        if found and st.button("Add it to my files", icon=":material/upload_file:", key="chat_db_add"):
+            ss.last_upload_report = save_uploads([(found["name"], db_source.rows_to_csv(found["result"]))],
+                                                 ss.folder, ss.fingerprints)
+            try:
+                ss.engine["index"].refresh()
+            except ToolboxError:
+                pass
+            st.rerun()
     if overview["files"] and st.button("Delete all my files", icon=":material/delete_sweep:"):
         delete_files()
         ss.last_upload_report = []
@@ -1565,6 +1582,7 @@ def main():
         attach_account()
         model_ui.apply_starting_choice()          # the account's saved AI model (or the admin's defaults)
     page = st.navigation(build_pages(), position="top")
+    responsive.apply()                            # phones and tablets: a comfortable layout (webui/responsive.py)
     if st.session_state.get("user"):
         try:                                      # the same left panel on every page
             render_sidebar(load_secrets(), chat=page.title == "Chat")

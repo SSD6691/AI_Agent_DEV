@@ -12,6 +12,9 @@ network, no AI:
   - theme_css: fonts, the fixed layer that never catches clicks, animations that stop for reduced motion; the
     "Standard" look draws nothing
   - calculator_css: one subject, mixed subjects, the Standard look and no subject
+  - the four Calculator subject looks (mind / cosmos / lab / mirror - original designs borrowing a mood only): contrast,
+    one subject one look, element tiles, cracked glass, chalk handwriting, fonts (one-weight fonts asked correctly);
+    the page uses a subject's look for one subject, the mixed watermark for several, nothing with the Standard look
   - the pages (Streamlit AppTest): Strong password (falling code, padlock, tagline), Roll dice, World clock (orbit
     styles) and the Calculator watermark following the chosen subject; the Standard look draws no theme
 
@@ -129,15 +132,32 @@ def readable(theme, colour):
 try:
     # ---------------- looks ----------------
     keys = pt.register()
-    check("registered keys", keys, ["tool_matrix", "tool_inception", "tool_interstellar"])
-    for kind in pt.KINDS:
+    check("registered keys", keys, ["tool_matrix", "tool_inception", "tool_interstellar", "tool_mind", "tool_cosmos",
+                                    "tool_lab", "tool_mirror"])
+    for kind in (*pt.KINDS, *pt.SUBJECT_KINDS.values()):
         theme = pt.look(kind)
         check(f"{kind}: contrast rules", rt.check_theme(theme), [])
-        check(f"{kind}: dark", theme["dark"], True)
-        faint = pt.faint_colour(theme, pt.TINTS[kind])
+        check(f"{kind}: dark or light as designed", theme["dark"], kind != "lab")
+        faint = pt.faint_colour(theme, pt.TINTS[kind], 0.22)
         check(f"{kind}: readable over the drawing", readable(theme, faint), True)
         check(f"{kind}: the drawing is visible", rt.contrast_ratio(faint, theme["bg"]) > 1.05, True)
     check("tool looks are not avatar looks", rt.theme_keys(), list(avatar.THEMES))
+    check("one subject, one look", [pt.subject_kind([s]) for s in ("math", "physics", "chemistry", "cs")],
+          ["mind", "cosmos", "lab", "mirror"])
+    check("several or no subjects: no subject look", (pt.subject_kind(["math", "cs"]), pt.subject_kind([])), (None, None))
+    elements = svg_of(pt.element_tile("#1F6B3A", pt.SUBJECT_FORMULAS["chemistry"]))
+    check("element tiles", (valid_svg(elements), elements.count("<rect") == 9, "PV = nRT" in elements),
+          (True, True, True))
+    cracks = svg_of(pt.crack_tile("#60A5FA", pt.SUBJECT_FORMULAS["cs"]))
+    check("cracked glass", (valid_svg(cracks), cracks.count("<polyline") == 18, "O(n log n)" in cracks), (True, True, True))
+    chalk = svg_of(pt.formula_tile(pt.SUBJECT_FORMULAS["math"], "#FFF", font=pt.CHALK_FONT, spread=14))
+    check("chalk handwriting", ("Caveat" in chalk, valid_svg(chalk)), (True, True))
+    for kind, font in (("mind", "Caveat"), ("cosmos", "Cormorant+Garamond"), ("lab", "Archivo+Black"),
+                       ("mirror", "Space+Grotesk")):
+        css_text = pt.theme_css(kind)
+        check(f"{kind} look", (font in css_text, "pointer-events:none" in css_text), (True, True))
+    check("single-weight fonts asked for correctly", "family=Archivo+Black&" in pt.theme_css("lab")
+          or "family=Archivo+Black:" not in pt.theme_css("lab"), True)
     check("looks registered on demand", rt.get_theme("tool_matrix")["key"], "tool_matrix")
 
     # ---------------- the Calculator watermark on every look ----------------
@@ -226,13 +246,22 @@ try:
     clock = open_page("app_pages/world_clock.py")
     check("clock page", ([str(e.value)[:200] for e in clock.exception], "star-drift" in styles(clock),
                          "Black hole" in styles(clock)), ([], True, True))
-    calculator = open_page("app_pages/calculator.py", ask_subjects=["physics"])
-    found = re.search(r'url\("(data:image/svg\+xml;base64,[^"]+)"\)[^<]*?background-size:720px', styles(calculator))
-    check("calculator watermark follows the subject",
-          (found is not None and "E = mc²" in svg_of(found.group(1)), [str(e.value)[:200] for e in calculator.exception]),
-          (True, []))
+    for subject, marker in (("math", "Caveat"), ("physics", "Cormorant+Garamond"), ("chemistry", "Archivo+Black"),
+                            ("cs", "Space+Grotesk")):
+        calculator = open_page("app_pages/calculator.py", ask_subjects=[subject])
+        check(f"calculator: {subject} look", (marker in styles(calculator),
+                                              [str(e.value)[:200] for e in calculator.exception]), (True, []))
+    physics = open_page("app_pages/calculator.py", ask_subjects=["physics"])
+    found = re.search(r'url\("(data:image/svg\+xml;base64,[^"]+)"\)[^<]*?background-size:800px', styles(physics))
+    check("physics stars carry physics formulas", found is not None and "E = mc²" in svg_of(found.group(1)), True)
+    mixed = open_page("app_pages/calculator.py", ask_subjects=["math", "cs"])
+    found = re.search(r'url\("(data:image/svg\+xml;base64,[^"]+)"\)[^<]*?background-size:720px', styles(mixed))
+    check("mixed subjects: mixed formula watermark, no subject look",
+          (found is not None and "O(n log n)" in svg_of(found.group(1)), "Cormorant" in styles(mixed)), (True, False))
+    standard = open_page("app_pages/calculator.py", ask_subjects=["math"], look_mode="standard")
+    check("standard look: no subject look", "Caveat" in styles(standard), False)
     plain = open_page("app_pages/password.py", look_mode="standard")
-    check("standard look: no theme", ("matrix-rain" in styles(plain), "tool-banner" in styles(plain)), (False, False))
+    check("standard look: no theme", ("matrix-rain" in styles(plain), 'class="tool-banner' in styles(plain)), (False, False))
 except Exception as error:                                    # an unexpected crash counts as a failure
     import traceback
     traceback.print_exc()

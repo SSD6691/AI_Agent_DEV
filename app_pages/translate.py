@@ -25,7 +25,8 @@ What the page shows:
                      verse and - after sandhi-viccheda - the meaning of every word (stem or root, grammar,
                      dictionary); each card says who translated it (📏 rules, 💾 saved answer, 🤖 engine);
                      "Mark as correct" keeps a translation so the same text is translated that way next time.
-    Ask, one by one - many requests typed, pasted or uploaded (any file type; Excel: one per row), each
+    Ask, one by one - many requests typed, pasted, uploaded (any file type; Excel: one per row) or read from a
+                     database table (read-only, webui/db_input.py), each
                      understood and answered on its own (toolbox/anuvada/questions.py): "Translate … into Tamil
                      and Hindi", "What is 'thank you' in Bengali?", "Meaning of कर्मण्येवाधिकारस्ते", "Write …
                      in Telugu script", "Split the sandhi in …", or plain text (into the chosen languages).
@@ -663,9 +664,14 @@ def ask_input():
     """
     from toolbox import page_files
     ss = st.session_state
-    mode = st.segmented_control("Requests", ["type", "file"], key="anuvada_ask_mode", default="type", required=True,
-                                format_func={"type": "✍️ Type or paste", "file": "📄 Upload a file"}.get,
+    mode = st.segmented_control("Requests", ["type", "file", "db"], key="anuvada_ask_mode", default="type",
+                                required=True, format_func={"type": "✍️ Type or paste", "file": "📄 Upload a file",
+                                                            "db": "🗄️ From a database"}.get,
                                 label_visibility="collapsed")
+    if mode == "db":                                   # one request per row of a table (read-only)
+        from webui import db_input
+        found = db_input.database_box("anuvada_ask", "requests")
+        return (found["text"], found["kind"]) if found else ("", None)
     if mode == "type":
         st.text_area("Requests", key="anuvada_ask_text", height=170, max_chars=FILE_MAX_CHARS,
                      placeholder="One request per line, e.g.\n1. Translate 'Good morning' into Tamil and Hindi\n"

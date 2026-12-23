@@ -53,6 +53,7 @@ from pathlib import Path
 TEMP_FOLDER = tempfile.mkdtemp(prefix="assistant5_auth_test_")
 os.environ["DATABASE_URL"] = f"sqlite:///{(Path(TEMP_FOLDER) / 'auth.db').as_posix()}"
 os.environ["MAIL_OUTBOX_DIR"] = str(Path(TEMP_FOLDER) / "outbox")
+os.environ["MAIL_OUTBOX_ONLY"] = "1"                  # never send real e-mail, whatever .env says
 os.environ["AUTH_SECRET"] = "test-secret-for-hashing-codes"
 for name in ("SMTP_USER", "SMTP_PASSWORD", "SMTP_HOST", "SMTP_PORT", "MAIL_FROM", "ADMIN_EMAILS",
              "SHOW_CODES_WITHOUT_EMAIL", "APP_URL", "OWNER_EMAIL"):
@@ -174,6 +175,8 @@ class FakeSMTP:
     """
     log = []
     refuse_login = False
+    passwords = []
+    drop_first = 0                                     # connections that drop before the login (retry test)
 
     def __init__(self, host, port, timeout=None, context=None):
         """
@@ -186,6 +189,9 @@ class FakeSMTP:
             None.
         """
         FakeSMTP.log.append(("connect", host, port))
+        if FakeSMTP.drop_first:                         # the network drops this connection
+            FakeSMTP.drop_first -= 1
+            raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
 
     def __enter__(self):
         """
@@ -252,6 +258,7 @@ class FakeSMTP:
         if FakeSMTP.refuse_login:
             raise smtplib.SMTPAuthenticationError(535, b"Username and Password not accepted")
         FakeSMTP.log.append(("login", user))
+        FakeSMTP.passwords.append(password)
 
     def send_message(self, message):
         """
@@ -428,6 +435,9 @@ try:
     smtplib.SMTP, smtplib.SMTP_SSL = FakeSMTP, FakeSMTP
     try:
         os.environ.update(SMTP_USER="sender@gmail.com", SMTP_PASSWORD="abcd efgh ijkl mnop")
+        os.environ["MAIL_OUTBOX_ONLY"] = "1"
+        check("MAIL_OUTBOX_ONLY forces the outbox", mailer.is_configured(), False)
+        os.environ.pop("MAIL_OUTBOX_ONLY")
         check("configured", mailer.is_configured(), True)
         check("summary hides password", "abcd" in str(mailer.settings_summary()), False)
         before = len(mailer.read_outbox(100))
@@ -440,6 +450,18 @@ try:
         check("smtp host/port", FakeSMTP.log[0], ("connect", "smtp.gmail.com", 587))
         check("tls verified context", FakeSMTP.log[2], ("starttls", True))
         check("nothing in outbox", len(mailer.read_outbox(100)), before)
+        check("Gmail app password used without spaces", FakeSMTP.passwords[-1], "abcdefghijklmnop")
+        FakeSMTP.log.clear()
+        check("connection check logs in and sends nothing", (mailer.check_connection()["ok"],
+                                                             [entry[0] for entry in FakeSMTP.log]),
+              (True, ["connect", "ehlo", "starttls", "ehlo", "login"]))
+        FakeSMTP.log.clear()
+        FakeSMTP.drop_first = 1
+        real_sleep = mailer.time.sleep
+        mailer.time.sleep = lambda seconds: None
+        mailer.send_email("x@example.com", "s", "t")
+        mailer.time.sleep = real_sleep
+        check("a dropped connection is tried once more", [e[0] for e in FakeSMTP.log].count("send"), 1)
         FakeSMTP.log.clear()
         os.environ["SMTP_PORT"] = "465"
         mailer.send_email("x@example.com", "s", "t")
@@ -450,6 +472,8 @@ try:
                            contains="App Password")
         check("password not in error", "abcd efgh" in str(error), False)
         allow_new_code()
+        check("connection check explains a refused login", ("App Password" in mailer.check_connection()["message"],
+                                                            mailer.check_connection()["ok"]), (True, False))
         fails_with("auth reports mail failure", lambda: auth.request_login_code("dev@example.com"), "email")
         check("unsent code not usable", db.get_active_code(db.get_user_by_email("dev@example.com")["id"], "login"),
               None)

@@ -3,7 +3,17 @@ toolbox/page_themes.py
 
 The themed backgrounds of the tool pages - original drawings only (no film pictures, names or logos):
 
-    Calculator, by subject   a faint watermark of formulas behind the page:
+    Calculator, one subject  its own look (original designs that only borrow a mood - no titles, logos,
+                             characters or pictures from any film or series):
+        Mathematics          "mind" - the mood of A Beautiful Mind: a dark chalkboard, chalk-white handwritten
+                             equations scattered like notes on a window, a warm amber accent
+        Physics              "cosmos" - the mood of The Theory of Everything: deep cosmic blue, a starfield with
+                             chalk-style physics formulas, an elegant serif
+        Chemistry            "lab" - the mood of Breaking Bad: sun-bleached desert sand and lab green, generic
+                             element tiles and reaction equations, a heavy display font
+        Computer science     "mirror" - the mood of Black Mirror: near-black glass with thin cracked-screen lines,
+                             cold blue, code and binary
+    Calculator, mixed or none a faint watermark of formulas behind the page (the visitor's own look):
         Mathematics          ∫, Σ, e^{iπ} + 1 = 0, a Taylor series, limits, the quadratic formula ...
         Physics              F = Gm₁m₂/r², Maxwell's laws, E = mc², V = IR, F = ma, de Broglie ...
         Chemistry            PV = nRT, 2H₂ + O₂ → 2H₂O, pH = −log[H⁺], ΔG = ΔH − TΔS, equilibria ...
@@ -39,6 +49,7 @@ import random
 from toolbox import role_themes
 
 KINDS = ("matrix", "inception", "interstellar")
+SUBJECT_KINDS = {"math": "mind", "physics": "cosmos", "chemistry": "lab", "cs": "mirror"}
 PALETTES = {
     "matrix": {"bg": "#020A05", "bg2": "#03140A", "surface": "#061A0E", "text": "#C9F7D2", "accent": "#0E7A35",
                "hero": ("#021A0B", "#04381A", "#0B5D2C"), "heading": "Share Tech Mono", "body": "Roboto Mono",
@@ -50,7 +61,30 @@ PALETTES = {
                      "hero": ("#05081A", "#1E1B4B", "#7C2D12"), "heading": "Orbitron", "body": "Exo 2",
                      "dark": True, "pattern": None, "radius": "round"},
 }
-TINTS = {"matrix": "#22C55E", "inception": "#D4A23A", "interstellar": "#93C5FD"}
+PALETTES.update({
+    "mind": {"bg": "#1D2A23", "bg2": "#24352C", "surface": "#22322A", "text": "#F2EEE2", "accent": "#A75A0E",
+             "hero": ("#1D2A23", "#3A4A3E", "#7A5426"), "heading": "Caveat", "body": "Inter",
+             "dark": True, "pattern": None, "radius": "round"},
+    "cosmos": {"bg": "#0A0F2A", "bg2": "#141B44", "surface": "#121A40", "text": "#EAEEFF", "accent": "#A5491B",
+               "hero": ("#0A0F2A", "#262B6B", "#6B3A1F"), "heading": "Cormorant Garamond", "body": "Inter",
+               "dark": True, "pattern": None, "radius": "round"},
+    "lab": {"bg": "#F4E8C4", "bg2": "#E8D6A0", "surface": "#FBF4DE", "text": "#1C2418", "accent": "#1F6B3A",
+            "hero": ("#14532D", "#3F6212", "#8A5A06"), "heading": "Archivo Black", "body": "Inter",
+            "dark": False, "pattern": None, "radius": "sharp"},
+    "mirror": {"bg": "#07090D", "bg2": "#0F141C", "surface": "#111722", "text": "#E6EDF5", "accent": "#2459D6",
+               "hero": ("#07090D", "#16233D", "#1E3A8A"), "heading": "Space Grotesk", "body": "Inter",
+               "dark": True, "pattern": None, "radius": "sharp"},
+})
+TINTS = {"matrix": "#22C55E", "inception": "#D4A23A", "interstellar": "#93C5FD", "mind": "#FFFFFF",
+         "cosmos": "#C7D2FE", "lab": "#166534", "mirror": "#60A5FA"}
+CHALK_FONT = "'Caveat', 'Segoe Print', 'Comic Sans MS', cursive"
+ELEMENTS = [("H", 1), ("C", 6), ("N", 7), ("O", 8), ("Na", 11), ("Mg", 12), ("Al", 13), ("Si", 14), ("P", 15),
+            ("S", 16), ("Cl", 17), ("K", 19), ("Ca", 20), ("Fe", 26), ("Cu", 29), ("Zn", 30), ("Ag", 47),
+            ("Au", 79)]
+TAGLINES_SUBJECT = {"mind": "Mathematics – patterns everywhere, waiting to be found.",
+                    "cosmos": "Physics – from the smallest particle to the whole universe.",
+                    "lab": "Chemistry – the study of change.",
+                    "cs": "Computer science – what the machines are really doing."}
 TAGLINES = {"matrix": ("Strong password", "Cryptographically secure – made by your computer's secure random generator."),
             "inception": ("Roll dice", "Every roll is a fair dream within a dream – chance, measured."),
             "interstellar": ("World clock", "Time is relative – here is what it reads across the world.")}
@@ -146,7 +180,7 @@ def _uri(svg):
 # ---------------------------------------------------------------------------
 # Tiles
 # ---------------------------------------------------------------------------
-def formula_tile(formulas, colour, width=720, height=460, size=22):
+def formula_tile(formulas, colour, width=720, height=460, size=22, font=None, spread=9):
     """
     Formulas scattered over a repeating tile (slightly turned, never overlapping).
 
@@ -155,6 +189,8 @@ def formula_tile(formulas, colour, width=720, height=460, size=22):
         colour (str):         Their colour.
         width, height (int):  The tile size.
         size (int):           The font size.
+        font (str | None):    CSS font family (None = a maths font).
+        spread (float):       The largest turn of a formula, in degrees.
 
     Returns:
         str: A data URI.
@@ -166,11 +202,11 @@ def formula_tile(formulas, colour, width=720, height=460, size=22):
         row, column = divmod(index, columns)
         x = (column + 0.5) * width / columns + (40 if row % 2 else -40)
         y = (row + 0.6) * height / rows
-        angle = rng.uniform(-9, 9)
+        angle = rng.uniform(-spread, spread)
         parts.append(f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="middle" font-size="{size}" '
                      f'transform="rotate({angle:.1f} {x:.0f} {y:.0f})">{html.escape(formula)}</text>')
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
-           f'<g fill="{colour}" font-family="{html.escape(MATH_FONT, quote=True)}" font-style="italic">'
+           f'<g fill="{colour}" font-family="{html.escape(font or MATH_FONT, quote=True)}" font-style="italic">'
            + "".join(parts) + "</g></svg>")
     return _uri(svg)
 
@@ -256,6 +292,71 @@ def star_tile(colour, bright, formulas, width=800, height=560):
     for (x, y), formula in zip(spots, formulas):
         parts.append(f'<text x="{x}" y="{y}" text-anchor="middle" font-size="18" fill="{colour}" '
                      f'font-family="{html.escape(MATH_FONT, quote=True)}" font-style="italic">{html.escape(formula)}</text>')
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
+           + "".join(parts) + "</svg>")
+    return _uri(svg)
+
+
+def element_tile(colour, formulas, width=760, height=520):
+    """
+    Generic element tiles (symbol and atomic number in a square) with reaction equations between them.
+
+    Inputs:
+        colour (str):         Line and text colour.
+        formulas (list[str]): Reactions written on the tile.
+        width, height (int):  The tile size.
+
+    Returns:
+        str: A data URI.
+    """
+    rng = random.Random(11)
+    parts, used = [], set()
+    spots = [(70, 60), (300, 40), (560, 90), (150, 260), (430, 230), (660, 300), (60, 430), (330, 420), (600, 460)]
+    for x, y in spots:
+        symbol, number = rng.choice([e for e in ELEMENTS if e[0] not in used] or ELEMENTS)
+        used.add(symbol)
+        parts.append(f'<rect x="{x}" y="{y}" width="70" height="70" fill="none" stroke="{colour}" stroke-width="2"/>'
+                     f'<text x="{x + 6}" y="{y + 18}" font-size="13" fill="{colour}">{number}</text>'
+                     f'<text x="{x + 35}" y="{y + 52}" font-size="30" font-weight="700" text-anchor="middle" '
+                     f'fill="{colour}">{html.escape(symbol)}</text>')
+    for (x, y), formula in zip(((420, 150), (200, 360), (560, 390), (180, 170)), formulas):
+        parts.append(f'<text x="{x}" y="{y}" font-size="18" text-anchor="middle" fill="{colour}" '
+                     f'font-family="{html.escape(MATH_FONT, quote=True)}">{html.escape(formula)}</text>')
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
+           f'font-family="Arial, sans-serif">' + "".join(parts) + "</svg>")
+    return _uri(svg)
+
+
+def crack_tile(colour, texts, width=760, height=520):
+    """
+    A cracked-glass motif: thin lines breaking out from two points, with fragments of code and binary.
+
+    Inputs:
+        colour (str):        Line and text colour.
+        texts (list[str]):   Code / binary written on the tile.
+        width, height (int): The tile size.
+
+    Returns:
+        str: A data URI.
+    """
+    rng = random.Random(23)
+    parts = []
+    for cx, cy in ((230, 170), (590, 390)):
+        for index in range(9):
+            angle = index * 40 + rng.uniform(-12, 12)
+            points, x, y = [f"{cx},{cy}"], cx, cy
+            for _ in range(4):
+                length = rng.uniform(30, 70)
+                angle += rng.uniform(-18, 18)
+                x += length * math.cos(math.radians(angle))
+                y += length * math.sin(math.radians(angle))
+                points.append(f"{x:.0f},{y:.0f}")
+            parts.append(f'<polyline points="{" ".join(points)}" fill="none" stroke="{colour}" stroke-width="1"/>')
+        for radius in (12, 26):
+            parts.append(f'<circle cx="{cx}" cy="{cy}" r="{radius}" fill="none" stroke="{colour}" stroke-width="1"/>')
+    for (x, y), text in zip(((520, 80), (90, 360), (420, 300), (650, 200), (260, 480)), texts):
+        parts.append(f'<text x="{x}" y="{y}" font-size="17" fill="{colour}" font-family="Consolas, monospace">'
+                     f'{html.escape(text)}</text>')
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
            + "".join(parts) + "</svg>")
     return _uri(svg)
@@ -373,7 +474,7 @@ def theme_css(kind, font_size="medium", mode="role"):
     if mode != "role":
         return base
     theme = look(kind)
-    faint = faint_colour(theme, TINTS[kind])
+    faint = faint_colour(theme, TINTS[kind], 0.22 if kind in SUBJECT_KINDS.values() else 0.18)
     if kind == "matrix":
         head = faint_colour(theme, "#86EFAC", 0.30)
         layer = layer_css(rain_tile(faint, head), 480, 640, "matrix-rain 18s linear infinite")
@@ -384,6 +485,20 @@ def theme_css(kind, font_size="medium", mode="role"):
         layer = layer_css(levels_tile(faint, DICE_FORMULAS), 760, 520)
         extra = (f'[data-testid="stMetric"] {{background:{theme["surface"]}; border-radius:14px;}}\n'
                  f'[data-testid="stApp"] h1 {{letter-spacing:.08em;}}\n')
+    elif kind == "mind":
+        layer = layer_css(formula_tile(SUBJECT_FORMULAS["math"], faint, 760, 480, 30, CHALK_FONT, 14), 760, 480)
+        extra = f'[data-testid="stApp"] h1 {{font-size: 3rem; letter-spacing:.02em;}}\n'
+    elif kind == "cosmos":
+        bright = faint_colour(theme, "#FFFFFF", 0.35)
+        layer = layer_css(star_tile(faint, bright, SUBJECT_FORMULAS["physics"]), 800, 560)
+        extra = '[data-testid="stApp"] h1 {letter-spacing:.04em; font-style: italic;}\n'
+    elif kind == "lab":
+        layer = layer_css(element_tile(faint, SUBJECT_FORMULAS["chemistry"]), 760, 520)
+        extra = '[data-testid="stApp"] h1 {letter-spacing:.03em; text-transform: uppercase;}\n'
+    elif kind == "mirror":
+        layer = layer_css(crack_tile(faint, SUBJECT_FORMULAS["cs"]), 760, 520)
+        extra = (f'[data-testid="stApp"] h1 {{letter-spacing:.12em; text-transform: uppercase; '
+                 f'text-shadow: 0 0 14px {theme["accent"]}88;}}\n')
     else:
         bright = faint_colour(theme, "#FFFFFF", 0.35)
         layer = layer_css(star_tile(faint, bright, TIME_FORMULAS), 800, 560, "star-drift 120s linear infinite")
@@ -418,6 +533,21 @@ def calculator_css(subjects, look_key, mode="role"):
         pool = SUBJECT_FORMULAS[subject]
         formulas.append(pool[(index // len(chosen)) % len(pool)])
     return f"<style>\n{layer_css(formula_tile(formulas, faint), 720, 460)}</style>"
+
+
+def subject_kind(subjects):
+    """
+    The Calculator look for the chosen subjects: a subject's own look when there is exactly one.
+
+    Inputs:
+        subjects (list[str]): Subject keys.
+
+    Returns:
+        str | None: "mind", "cosmos", "lab" or "mirror", or None (several or none: the visitor's look with the
+                    mixed formula watermark).
+    """
+    chosen = [s for s in dict.fromkeys(subjects or []) if s in SUBJECT_KINDS]
+    return SUBJECT_KINDS[chosen[0]] if len(chosen) == 1 else None
 
 
 def subject_formulas(subjects):

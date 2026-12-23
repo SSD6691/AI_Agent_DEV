@@ -6,6 +6,13 @@ first (fast, capable, large context), and a local Ollama model as the
 fallback when OpenAI cannot be used (no internet, invalid key, quota or
 billing problem, rate limit, server error or timeout).
 
+More cloud providers join the chain when their API key is set (placeholders until then - nothing about them
+is shown without a key): Anthropic Claude (ANTHROPIC_API_KEY), Google Gemini (GEMINI_API_KEY or
+GOOGLE_API_KEY), Groq (GROQ_API_KEY) and OpenRouter (OPENROUTER_API_KEY), all through their OpenAI-compatible
+addresses. Each key is checked at start-up without spending tokens (a model listing; OpenRouter's key page),
+and a provider whose key is wrong is left out of the model picker. ANTHROPIC_MODEL, GEMINI_MODEL, GROQ_MODEL
+and OPENROUTER_MODEL choose their model (default: the catalogue's recommendation, toolbox/model_catalog.py).
+
 Designed to be called by other scripts (assistant_5.py): functions return
 results and never print; messages for the user go to an optional
 notify(text) callback.
@@ -92,6 +99,16 @@ except ImportError:                       # pragma: no cover - openai is a proje
     OPENAI_AVAILABLE = False
 
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
+# Other cloud providers (OpenAI-compatible addresses): name -> key settings, address, model setting
+CLOUD_SETTINGS = {
+    "anthropic": {"keys": ("ANTHROPIC_API_KEY",), "url": "https://api.anthropic.com/v1/", "model": "ANTHROPIC_MODEL"},
+    "gemini": {"keys": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+               "url": "https://generativelanguage.googleapis.com/v1beta/openai/", "model": "GEMINI_MODEL"},
+    "groq": {"keys": ("GROQ_API_KEY",), "url": "https://api.groq.com/openai/v1", "model": "GROQ_MODEL"},
+    "openrouter": {"keys": ("OPENROUTER_API_KEY",), "url": "https://openrouter.ai/api/v1", "model": "OPENROUTER_MODEL"},
+}
+PROVIDER_NAMES = {"openai": "OpenAI", "ollama": "Ollama", "server": "AI server", "anthropic": "Claude",
+                  "gemini": "Gemini", "groq": "Groq", "openrouter": "OpenRouter"}
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 
 # Cheapest capable models first (toolbox/model_catalog.py: official prices; the account's own list decides)
@@ -188,7 +205,8 @@ class Provider:
             raise ToolboxError("A provider needs a name and a server URL.")
         if not api_key:
             raise ToolboxError(f"The provider '{name}' needs an API key.")
-        defaults = PROVIDER_DEFAULTS.get(name, PROVIDER_DEFAULTS["ollama"])
+        cloud_default = PROVIDER_DEFAULTS["openai"] if not _is_local(str(base_url)) else PROVIDER_DEFAULTS["ollama"]
+        defaults = PROVIDER_DEFAULTS.get(name, cloud_default)   # Claude, Gemini ... get the cloud sizes
         self.name = name
         # "localhost" makes Windows try IPv6 first, which Ollama does not listen on: about 2 s lost per
         # connection. 127.0.0.1 is the same computer and connects at once.
@@ -201,6 +219,7 @@ class Provider:
         self.history_chars = int(history_chars or defaults["history_chars"])
         self._client = client
         self.status = {"available": None, "reason": "not checked yet"}
+        self.model_ids = []                       # the account's models (cloud providers, from the key check)
         self.cooldown_until = 0.0
 
     @property
@@ -214,8 +233,7 @@ class Provider:
         Returns:
             str: The label.
         """
-        names = {"openai": "OpenAI", "ollama": "Ollama"}
-        return f"{names.get(self.name, self.name)} {self.model or '(model not chosen)'}".strip()
+        return f"{PROVIDER_NAMES.get(self.name, self.name)} {self.model or '(model not chosen)'}".strip()
 
     def secrets(self):
         """
@@ -267,7 +285,8 @@ def load_providers(env=None):
     Build the providers from environment settings, in PROVIDER_ORDER (default "openai,ollama").
 
     OpenAI is included only when OPENAI_API_KEY is set. Ollama (or any local
-    OpenAI-compatible server) comes from BASE_URL, API_KEY and MODEL.
+    OpenAI-compatible server) comes from BASE_URL, API_KEY and MODEL. Claude, Gemini, Groq and OpenRouter
+    are included only when their key is set (CLOUD_SETTINGS); providers not named in PROVIDER_ORDER come last.
 
     Inputs:
         env (dict | None): Settings to read; None = os.environ.
@@ -291,11 +310,17 @@ def load_providers(env=None):
         name = "ollama" if _is_local(local_url) else "server"
         found[name] = Provider(name, local_url, (env.get("API_KEY") or "ollama").strip(), local_model,
                                timeout=_number(env.get("AI_TIMEOUT")))
+    for name, setting in CLOUD_SETTINGS.items():          # placeholders: only providers with a key are added
+        key = next(((env.get(k) or "").strip() for k in setting["keys"] if (env.get(k) or "").strip()), "")
+        if key:
+            found[name] = Provider(name, setting["url"], key, (env.get(setting["model"]) or "").strip(),
+                                   timeout=_number(env.get("AI_TIMEOUT")))
     order = [part.strip().lower() for part in (env.get("PROVIDER_ORDER") or "openai,ollama,server").split(",")
              if part.strip()]
-    unknown = [name for name in order if name not in ("openai", "ollama", "server")]
+    unknown = [name for name in order if name not in ("openai", "ollama", "server", *CLOUD_SETTINGS)]
     if unknown:
-        raise ToolboxError(f"PROVIDER_ORDER has unknown names: {', '.join(unknown)} (use openai, ollama).")
+        raise ToolboxError(f"PROVIDER_ORDER has unknown names: {', '.join(unknown)} "
+                           f"(use openai, ollama, server, {', '.join(CLOUD_SETTINGS)}).")
     providers = [found[name] for name in order if name in found]
     providers += [provider for name, provider in found.items() if provider not in providers]
     return providers
@@ -374,6 +399,62 @@ def classify_error(error, secrets=()):
     return False, f"{type(error).__name__}: {message[:200]}"
 
 
+def _http_json(url, headers, timeout):
+    """
+    GET a JSON document (the cloud providers' free key and model checks). Tests replace this function.
+
+    Inputs:
+        url (str):       The address.
+        headers (dict):  Request headers (the key; never logged).
+        timeout (float): Seconds to wait.
+
+    Returns:
+        dict: The parsed JSON.
+
+    Raises:
+        urllib.error.HTTPError: 401 / 403 for a wrong key, other codes for other problems.
+        urllib.error.URLError, OSError, ValueError: When it cannot be reached or read.
+    """
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read(5_000_000))
+
+
+def cloud_model_ids(provider, timeout=CHECK_TIMEOUT):
+    """
+    Check a Claude / Gemini / Groq / OpenRouter key without spending tokens and list the account's models.
+
+    Inputs:
+        provider (Provider): A provider named in CLOUD_SETTINGS.
+        timeout (float):     Seconds to wait.
+
+    Returns:
+        list[str]: Model ids (Gemini's "models/" prefix removed).
+
+    Raises:
+        ToolboxError: "the API key was refused" for a wrong key; other problems with a short reason.
+    """
+    key = provider.secrets()[0] if provider.secrets() else ""
+    try:
+        if provider.name == "anthropic":
+            data = _http_json("https://api.anthropic.com/v1/models?limit=100",
+                              {"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout)
+            return [item.get("id", "") for item in data.get("data", []) if item.get("id")]
+        if provider.name == "openrouter":
+            _http_json("https://openrouter.ai/api/v1/key", {"Authorization": f"Bearer {key}"}, timeout)
+            data = _http_json("https://openrouter.ai/api/v1/models", {"Authorization": f"Bearer {key}"}, timeout)
+            return [item.get("id", "") for item in data.get("data", []) if item.get("id")]
+        client = provider.client()
+        listing = client.with_options(timeout=timeout).models.list() if hasattr(client, "with_options") \
+            else client.models.list()
+        ids = [getattr(item, "id", "") for item in getattr(listing, "data", listing)]
+        return [i[len("models/"):] if i.startswith("models/") else i for i in ids if i]
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            raise ToolboxError("the API key was refused (wrong, expired or not activated)") from None
+        raise ToolboxError(f"the key check failed (HTTP {error.code})") from None
+
+
 def check_provider(provider, timeout=CHECK_TIMEOUT):
     """
     Check a provider at start-up: reachable? key valid? model available? (chooses the OpenAI model)
@@ -390,7 +471,18 @@ def check_provider(provider, timeout=CHECK_TIMEOUT):
     """
     status = {"available": False, "reason": "", "model": provider.model or None, "models_seen": 0}
     try:
-        if provider.name == "ollama":
+        if provider.name in CLOUD_SETTINGS:
+            from toolbox import model_catalog
+            ids = cloud_model_ids(provider, timeout)
+            provider.model_ids = ids
+            status["models_seen"] = len(ids)
+            chosen = model_catalog.choose_cloud_model(provider.name, ids, provider.model or None)
+            if chosen:
+                provider.model = chosen
+                status.update(available=True, reason="ready", model=chosen)
+            else:
+                status["reason"] = "the key works, but none of the catalogue's models is available"
+        elif provider.name == "ollama":
             root = provider.base_url[:-3] if provider.base_url.endswith("/v1") else provider.base_url
             with urllib.request.urlopen(root + "/api/tags", timeout=timeout) as response:
                 names = [item.get("name", "") for item in json.loads(response.read(2_000_000)).get("models", [])]
@@ -497,7 +589,7 @@ def request_settings(provider, options):
         settings.update(learned["options"])
         for key in learned["drop"]:
             settings.pop(key, None)
-    else:                                    # local models: hidden "thinking" off where the model allows it
+    elif not provider.cloud:                 # local models: hidden "thinking" off where the model allows it
         for key, value in model_catalog.local_request_options(provider.model).items():
             settings.setdefault(key, value)
     return settings

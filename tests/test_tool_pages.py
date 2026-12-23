@@ -9,7 +9,8 @@ Tests for the tool pages of the web app and the left panel on every page (no net
   - app.py: the top bar has Calculator, Strong password, Roll dice and World clock; the left panel (persona,
     AI model, settings, account box) is on every page; "Clear chat" and the files panel only on the Chat page;
     no upload of any kind on the tool pages; the Chat page has no password / dice / clock buttons; the app's
-    name विद्यावर्धिनी सखा; the QR code downloads as a PDF
+    name विद्यावर्धिनी सखा; the QR code downloads as a PDF; the phone layout styles (webui/responsive.py) on every
+    page, only for narrow or touch screens
   - app_pages/calculator.py: browse and search, the ready-filled form, Calculate (result, "no AI used",
     history), a wrong input gives a message, physics / chemistry / computer science
   - app_pages/password.py: password, passphrase, PIN and the strength check
@@ -297,6 +298,8 @@ try:
               True)
         check(f"{name}: no chat-only actions", button(at, "Clear chat", "sidebar"), None)
         check(f"{name}: no files panel in the left panel", len(at.sidebar.get("file_uploader")), 0)
+        page_styles = "\n".join(str(getattr(e, "value", "") or getattr(e, "body", "")) for e in at.html)
+        check(f"{name}: phone layout styles", "@media (max-width: 640px)" in page_styles, True)
         if name in ("password", "dice", "clock"):              # the tool pages have no upload at all
             check(f"{name}: no upload anywhere", len(at.get("file_uploader")), 0)
         at.session_state["avatar_mode"] = "upload"
@@ -306,6 +309,12 @@ try:
     check("chat page: files panel", len(chat.sidebar.get("file_uploader")) >= 1, True)
     check("chat page: password, dice and clock buttons gone",
           [b.label for b in chat.button if b.label in ("Strong password", "Roll dice", "World clock")], [])
+    from webui import responsive
+    phone = responsive.css()
+    check("phone styles only on narrow or touch screens", (phone.count("@media"), "(pointer: coarse)" in phone), (2, True))
+    check("phone styles: 16 px text boxes, 44 px tap targets, scrolling tables",
+          ("font-size: 16px" in phone, "min-height: 44px" in phone, "overflow-x: auto" in phone), (True, True, True))
+    check("phone styles leave the sidebar to Streamlit", "stSidebar" in phone, False)
     import app as web_app
     from toolbox import APP_NAME
     check("the app's name", (web_app.APP_TITLE, APP_NAME), ("विद्यावर्धिनी सखा", "विद्यावर्धिनी सखा"))

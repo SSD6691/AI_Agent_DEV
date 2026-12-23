@@ -37,7 +37,7 @@ import time
 
 from toolbox import ToolboxError, database, model_catalog
 
-PROVIDERS = ("auto", "openai", "ollama")
+PROVIDERS = ("auto", "openai", "ollama", *model_catalog.CLOUD_PROVIDERS)
 TRUE_WORDS = ("1", "true", "yes", "on")
 _ids_cache = {}                       # base_url -> (time, set of ids)
 _ids_lock = threading.Lock()
@@ -144,7 +144,8 @@ def may_use(user, provider, model, policy=None, installed=None):
 
     Inputs:
         user (dict | None):          The signed-in user (None = the terminal owner).
-        provider (str):              "openai" or "ollama".
+        provider (str):              "openai", "ollama" or a cloud provider ("anthropic", "gemini", "groq",
+                                     "openrouter").
         model (str):                 The model.
         policy (dict | None):        settings() (None = read them).
         installed (list | None):     Installed local models (Ollama only; None = do not check).
@@ -162,6 +163,12 @@ def may_use(user, provider, model, policy=None, installed=None):
         if allowed:
             return (model in allowed), ("" if model in allowed else "An admin has not allowed this model.")
         if model_catalog.is_premium(model) and not policy["allow_premium"]:
+            return False, "This model is expensive, so only admins may use it (an admin can allow it)."
+        return True, ""
+    if provider in model_catalog.CLOUD_PROVIDERS:     # Claude, Gemini, Groq, OpenRouter
+        if _is_admin(user):
+            return True, ""
+        if model_catalog.is_premium(model, provider) and not policy["allow_premium"]:
             return False, "This model is expensive, so only admins may use it (an admin can allow it)."
         return True, ""
     if provider == "ollama":
@@ -190,7 +197,7 @@ def starting_choice(user, policy=None, installed=None):
     policy = policy or settings()
     provider = (user or {}).get("preferred_provider") or "auto"
     model = (user or {}).get("preferred_model")
-    if provider in ("openai", "ollama") and model:
+    if provider in PROVIDERS and provider != "auto" and model:
         allowed, _ = may_use(user, provider, model, policy, installed)
         if allowed:
             return provider, model
@@ -225,7 +232,8 @@ def apply_choice(chain, user, provider, model=None, policy=None, installed=None)
                 chain.set_model(name, policy[key])
         return chain.force("auto")
     if provider not in names:
-        raise ToolboxError(f"{'OpenAI' if provider == 'openai' else 'Ollama'} is not set up on this server.")
+        from toolbox.ai_provider import PROVIDER_NAMES
+        raise ToolboxError(f"{PROVIDER_NAMES.get(provider, provider)} is not set up on this server (no valid API key).")
     model = model or policy.get(f"default_{provider}_model") or chain.model_of(provider)
     allowed, reason = may_use(user, provider, model, policy, installed)
     if not allowed:

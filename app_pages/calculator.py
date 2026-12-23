@@ -4,23 +4,26 @@ app_pages/calculator.py
 The 🧮 Calculator page of the web app (signed-in users): questions in mathematics, physics, chemistry and
 computer science answered with steps, and every calculator of the toolbox (primary school to PhD).
 
-Tab "❓ Ask questions" (toolbox/question_solver.py):
+"❓ Ask questions" (toolbox/question_solver.py) - the main part of the page:
     Subject  - Automatic (each question's subject is worked out; a set may mix subjects) or one or more of
                Mathematics, Physics, Chemistry, Computer science.
     Input    - type or paste one or many questions (numbered, one per line or separated by blank lines), or
                upload a file of any type the document reader supports (Word, PDF, Excel - one question per row -,
-               PowerPoint, text, pictures with OCR ...; toolbox/page_files.py).
+               PowerPoint, text, pictures with OCR ...; toolbox/page_files.py), or read them from a database table
+               (PostgreSQL, MySQL, SQL Server, Oracle, Snowflake, SQLite; read-only - webui/db_input.py).
     Answers  - one card per question, in order, each shown as soon as it is ready (all questions are worked on
                at the same time): the toolbox's calculators answer first (📏, no AI, no tokens) and only a
                question they cannot answer goes to the AI - the local Ollama model first (45 s), then OpenAI.
                Answers are drawn with LaTeX (webui/rich_output.py); each card says who answered, how long it took
                and the tokens used. Every answer is saved (database page_results). Download: one PDF.
     Safety   - the chemistry safety guardrail is checked before anything else.
-    Watermark - the chosen subject's formulas faintly behind the page (toolbox/page_themes.py): calculus and
-               series for Mathematics, gravitation, electricity and Maxwell for Physics, reactions and gas
-               laws for Chemistry, complexity, binary and logic for Computer science; a mixed set mixes them.
+    Look     - one subject (chosen, or all answers in one subject) gives the page that subject's own look
+               (toolbox/page_themes.py, original designs that borrow a mood only): Mathematics a chalkboard with
+               handwritten equations, Physics deep cosmic blue with stars and formulas, Chemistry desert sand and
+               lab green with element tiles, Computer science dark cracked glass with code; several subjects (or
+               none yet) keep the visitor's look with a faint mixed formula watermark.
 
-Tab "🧮 Choose a calculator":
+"🧮 Browse all 1,070 calculators" - a collapsed section at the bottom, for picking one calculator by hand:
     Subject  - Mathematics, Physics, Chemistry or Computer science (with the number of calculators).
     Finding  - "Search" (plain words such as "compound interest" or "half life") or "Browse" (stage ->
                topic -> calculator, in roadmap order).
@@ -51,7 +54,7 @@ import assistant_5 as a5
 from toolbox import ToolboxError, calculator_forms as forms, chat_export, math_latex, page_files, question_solver as qs
 from toolbox.subjects import STAGE_NAMES, SUBJECTS
 from toolbox import page_themes
-from webui import history, rich_output, session
+from webui import db_input, history, rich_output, session
 
 HISTORY_SIZE = 10
 FILE_MAX_CHARS = 20000
@@ -250,9 +253,13 @@ def question_input():
         tuple[str, str | None]: (the text, the document kind - "spreadsheet" for Excel / CSV - or None).
     """
     ss = st.session_state
-    mode = st.segmented_control("Questions", ["type", "file"], key="ask_mode", default="type", required=True,
-                                format_func={"type": "✍️ Type or paste", "file": "📄 Upload a file"}.get,
+    mode = st.segmented_control("Questions", ["type", "file", "db"], key="ask_mode", default="type", required=True,
+                                format_func={"type": "✍️ Type or paste", "file": "📄 Upload a file",
+                                             "db": "🗄️ From a database"}.get,
                                 label_visibility="collapsed")
+    if mode == "db":                                   # one question per row of a table (read-only)
+        found = db_input.database_box("ask", "questions")
+        return (found["text"], found["kind"]) if found else ("", None)
     if mode == "type":
         st.text_area("Question(s)", key="ask_text", height=170, max_chars=FILE_MAX_CHARS,
                      placeholder="One or many questions, e.g.\n1. Solve 3x + 5 = 20\n2. Molar mass of H2SO4\n"
@@ -428,7 +435,7 @@ def ask_tab():
 
 def calculators_tab():
     """
-    The "Choose a calculator" tab: subject, search or browse, the form and the result.
+    The "Browse all 1,070 calculators" section: subject, search or browse, the form and the result.
 
     Inputs:
         None.
@@ -455,7 +462,7 @@ def calculators_tab():
 def watermark_subjects():
     """
     The subjects whose formulas form the page's watermark: the subjects chosen under "Ask questions", else the
-    subjects of the last answers (a mixed set mixes them), else the subject of "Choose a calculator".
+    subjects of the last answers (a mixed set mixes them), else all four subjects.
 
     Inputs:
         None (reads the session).
@@ -471,7 +478,7 @@ def watermark_subjects():
     for answer in ss.get("ask_answers") or []:
         if answer.get("subject") in qs.SUBJECT_NAMES and answer["subject"] not in answered:
             answered.append(answer["subject"])
-    return answered or [ss.get("calc_subject") or "math"]
+    return answered or list(qs.SUBJECT_NAMES)          # nothing chosen or answered yet: all four, mixed
 
 
 def render():
@@ -489,8 +496,14 @@ def render():
     if not session.refresh_user():
         st.stop()
     ss.setdefault("calc_history", [])
-    try:                                               # the subject's formulas, faintly behind the page
-        st.html(page_themes.calculator_css(watermark_subjects(), look_key, ss.get("pref_look", "role")))
+    try:                                               # one subject: its own look; several: their formulas
+        subjects = watermark_subjects()
+        kind = page_themes.subject_kind(subjects)
+        mode = ss.get("pref_look", "role")
+        if kind and mode == "role":
+            st.html(page_themes.theme_css(kind, font_size=ss.get("pref_font", "medium"), mode=mode))
+        else:
+            st.html(page_themes.calculator_css(subjects, look_key, mode))
     except Exception:                                  # a decoration must never break the page
         pass
     st.title("Calculator", anchor=False)
@@ -499,15 +512,19 @@ def render():
     problems = {k: v for k, v in forms.load_subjects().items() if v}
     for subject, problem in problems.items():
         st.warning(f"{SUBJECTS.get(subject, {}).get('name', subject)} could not be loaded: {problem}")
-    tabs = st.tabs(["❓ Ask questions", "🧮 Choose a calculator"])
-    for tab, part in zip(tabs, (ask_tab, calculators_tab)):
-        with tab:
-            try:
-                part()
-            except ToolboxError as error:
-                st.error(str(error))
-            except Exception as error:                 # one broken part must not take the page down
-                st.error(f"This part could not be shown: {type(error).__name__}: {error}")
+    try:
+        ask_tab()
+    except ToolboxError as error:
+        st.error(str(error))
+    except Exception as error:                         # one broken part must not take the page down
+        st.error(f"This part could not be shown: {type(error).__name__}: {error}")
+    with st.expander("🧮 Browse all 1,070 calculators (pick one and fill in its form)", expanded=False):
+        try:
+            calculators_tab()
+        except ToolboxError as error:
+            st.error(str(error))
+        except Exception as error:                     # one broken part must not take the page down
+            st.error(f"This part could not be shown: {type(error).__name__}: {error}")
 
 
 render()

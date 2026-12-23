@@ -61,6 +61,7 @@ def run_suite(path):
     database_folder = tempfile.mkdtemp(prefix="assistant5_suite_db_")
     environment = dict(os.environ)
     environment["DATABASE_URL"] = "sqlite:///" + (Path(database_folder) / "suite.db").as_posix()
+    environment["MAIL_OUTBOX_ONLY"] = "1"                 # never send real e-mail from a test, whatever .env says
     try:
         completed = subprocess.run([sys.executable, "-u", str(path)], capture_output=True, text=True,
                                    encoding="utf-8", errors="replace", timeout=SUITE_TIMEOUT,
@@ -73,12 +74,16 @@ def run_suite(path):
                 "details": f"could not start: {error}"}
     finally:
         shutil.rmtree(database_folder, ignore_errors=True)
-    output =completed.stdout + completed.stderr
+    output = completed.stdout + completed.stderr
     match = re.search(r"FAILURES:\s*(\d+)", output)
     seconds = round(time.time() - started, 1)
-    if not match:
+    if not match:                                      # no summary line: the process itself stopped
         tail = "\n".join(output.strip().splitlines()[-8:])
-        return {"name": path.name, "status": "crashed", "failures": None, "seconds": seconds, "details": tail}
+        code = completed.returncode
+        hint = f"exit code {code}" + (f" (0x{code & 0xFFFFFFFF:08X} - a crash inside Python or a library)"
+                                      if code < 0 or code > 255 else "")
+        return {"name": path.name, "status": "crashed", "failures": None, "seconds": seconds,
+                "details": (tail + "\n" if tail else "") + hint}
     failures = int(match.group(1))
     details = "\n".join(line for line in output.splitlines() if line.startswith("FAIL "))
     return {"name": path.name, "status": "passed" if failures == 0 else "failed", "failures": failures,

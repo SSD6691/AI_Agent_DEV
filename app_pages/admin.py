@@ -363,7 +363,7 @@ def audit_tab():
 
 def email_tab(admin):
     """
-    Mail settings, the outbox and a test e-mail.
+    Mail settings, a connection check (sends nothing), a test e-mail and the outbox.
 
     Inputs:
         admin (dict): The signed-in admin.
@@ -377,6 +377,9 @@ def email_tab(admin):
     else:
         st.warning("E-mail is not set up: codes and notifications are saved in the outbox below instead of being "
                    "sent. Set SMTP_USER and SMTP_PASSWORD (for Gmail an App Password) in the secrets or .env.")
+    if st.button("Check the connection (sends nothing)", icon=":material/lan:", key="check_mail"):
+        outcome = mailer.check_connection()
+        (st.success if outcome["ok"] else st.error)(outcome["message"])
     if st.button("Send me a test e-mail", icon=":material/outgoing_mail:", key="test_mail"):
         try:
             subject, text, html_body = mailer.notification_email(f"Test e-mail from {APP_NAME}",
@@ -616,6 +619,10 @@ def render():
         st.error("This page is for admins only.")
         st.stop()
     st.title("Admin")
+    if not mailer.is_configured():                     # visitors cannot receive sign-up or login codes yet
+        st.warning("E-mail is not set up, so sign-up and login codes are saved in the outbox instead of being sent. "
+                   "Add SMTP_USER and SMTP_PASSWORD (for Gmail a 16-letter App Password) to .env or the app's "
+                   "secrets and restart – see the E-mail tab.", icon=":material/mail_lock:")
     tabs = st.tabs(["Overview", "Renewal requests", "Users", "Models", "Audit log", "E-mail", "Literature", "Translation engines", "Languages"])
     with tabs[0]:
         overview_tab()

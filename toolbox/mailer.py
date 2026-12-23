@@ -14,15 +14,21 @@ How it works
         MAIL_FROM      the From address (default: SMTP_USER)
         MAIL_FROM_NAME the From name (default: the app name, "विद्यावर्धिनी सखा")
         APP_URL        the web app's address, mentioned in e-mails (optional)
+  - MAIL_OUTBOX_ONLY=1 saves every e-mail to the outbox even when SMTP is set up (used by the tests).
   - When SMTP is NOT configured, nothing is sent: the e-mail is saved as an .eml file in the
     outbox folder (MAIL_OUTBOX_DIR, default data/outbox) so the owner can still see codes while
     setting things up. The result says {"delivered": False, "method": "outbox", ...}.
+  - A Gmail App Password is shown by Google in four groups ("abcd efgh ijkl mnop"); the spaces are removed
+    automatically, so it can be pasted as shown.
+  - A dropped connection or a time-out is tried once more after a short pause (codes must arrive).
+  - check_connection() logs in to the mail server without sending anything (Admin → E-mail).
   - Notifications that nobody waits for can be sent in the background (a small thread pool), so
     the web page does not freeze while the mail server answers. Codes are sent directly, so the
     user is told at once if sending failed.
 
 Main functions (all return plain dicts; problems raise MailError, a ToolboxError):
   is_configured()                         -> bool
+  check_connection()                      -> {"ok": bool, "message": str} (logs in, sends nothing)
   settings_summary()                      -> dict (no password)
   send_email(to, subject, text, html=None) -> {"delivered", "method", "to", "path"?}
   send_in_background(to, subject, text, html=None) -> concurrent.futures.Future
@@ -93,9 +99,27 @@ def _setting(name, default=""):
     return (os.environ.get(name) or "").strip() or default
 
 
+def _password():
+    """
+    The SMTP password; spaces are removed when it is a Gmail App Password (Google shows it as 4 groups of 4).
+
+    Inputs:
+        None.
+
+    Returns:
+        str: The password.
+    """
+    password = _setting("SMTP_PASSWORD")
+    compact = password.replace(" ", "")
+    if "gmail" in _setting("SMTP_HOST", "smtp.gmail.com").lower() and len(compact) == 16:
+        return compact
+    return password
+
+
 def is_configured():
     """
-    Whether real e-mail sending is set up (SMTP_USER and SMTP_PASSWORD are present).
+    Whether real e-mail sending is set up (SMTP_USER and SMTP_PASSWORD are present). MAIL_OUTBOX_ONLY=1 forces
+    the outbox whatever the settings say (the test suites use it, so they never send real e-mail).
 
     Inputs:
         None.
@@ -103,6 +127,8 @@ def is_configured():
     Returns:
         bool: True when e-mails will really be sent.
     """
+    if _setting("MAIL_OUTBOX_ONLY").lower() in ("1", "true", "yes", "on"):
+        return False
     return bool(_setting("SMTP_USER") and _setting("SMTP_PASSWORD"))
 
 
@@ -251,20 +277,15 @@ def send_email(to, subject, text, html=None):
         port = int(_setting("SMTP_PORT", "587"))
     except ValueError:
         raise MailError("SMTP_PORT must be a number (587 or 465).") from None
-    user, password = _setting("SMTP_USER"), _setting("SMTP_PASSWORD")
-    context = ssl.create_default_context()
     try:
-        if port == 465:
-            with smtplib.SMTP_SSL(host, port, timeout=SMTP_TIMEOUT, context=context) as server:
-                server.login(user, password)
-                server.send_message(message)
-        else:
-            with smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT) as server:
-                server.ehlo()
-                server.starttls(context=context)
-                server.ehlo()
-                server.login(user, password)
-                server.send_message(message)
+        for attempt in range(2):                       # one more try after a dropped connection or time-out
+            try:
+                _deliver(host, port, message)
+                break
+            except (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, TimeoutError, ConnectionError):
+                if attempt:
+                    raise
+                time.sleep(2)
     except smtplib.SMTPAuthenticationError:
         raise MailError("The mail server refused the login. For Gmail, SMTP_PASSWORD must be an App Password "
                         "(Google Account -> Security -> 2-Step Verification -> App passwords).") from None
@@ -273,6 +294,66 @@ def send_email(to, subject, text, html=None):
     except (smtplib.SMTPException, OSError, ssl.SSLError) as error:
         raise MailError(f"The e-mail could not be sent ({type(error).__name__}: {_mask(error)}).") from None
     return {"delivered": True, "method": "smtp", "to": to}
+
+
+def _deliver(host, port, message=None):
+    """
+    Open the SMTP connection, log in and (when a message is given) send it.
+
+    Inputs:
+        host (str):                    The mail server.
+        port (int):                    465 = SSL from the start; anything else = STARTTLS.
+        message (EmailMessage | None): The e-mail (None = only log in).
+
+    Returns:
+        None.
+
+    Raises:
+        smtplib.SMTPException, OSError, ssl.SSLError: Whatever the server or network reports.
+    """
+    user, password = _setting("SMTP_USER"), _password()
+    context = ssl.create_default_context()
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=SMTP_TIMEOUT, context=context) as server:
+            server.login(user, password)
+            if message is not None:
+                server.send_message(message)
+        return
+    with smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT) as server:
+        server.ehlo()
+        server.starttls(context=context)
+        server.ehlo()
+        server.login(user, password)
+        if message is not None:
+            server.send_message(message)
+
+
+def check_connection():
+    """
+    Check the mail settings by logging in to the mail server - nothing is sent.
+
+    Inputs:
+        None.
+
+    Returns:
+        dict: {"ok": bool, "message": str (what worked or what to fix; never the password)}.
+    """
+    if not is_configured():
+        return {"ok": False, "message": "E-mail is not set up: add SMTP_USER and SMTP_PASSWORD to .env (or the "
+                                        "app's secrets) and restart the app."}
+    host = _setting("SMTP_HOST", "smtp.gmail.com")
+    try:
+        port = int(_setting("SMTP_PORT", "587"))
+        _deliver(host, port)
+        return {"ok": True, "message": f"Logged in to {host}:{port} as {_setting('SMTP_USER')} - codes will be sent."}
+    except ValueError:
+        return {"ok": False, "message": "SMTP_PORT must be a number (587 or 465)."}
+    except smtplib.SMTPAuthenticationError:
+        return {"ok": False, "message": "The mail server refused the login. For Gmail, SMTP_PASSWORD must be a "
+                                        "16-letter App Password (myaccount.google.com/apppasswords), not the normal "
+                                        "password, and 2-Step Verification must be on."}
+    except (smtplib.SMTPException, OSError, ssl.SSLError) as error:
+        return {"ok": False, "message": f"Could not reach the mail server ({type(error).__name__}: {_mask(error)})."}
 
 
 def _get_executor():

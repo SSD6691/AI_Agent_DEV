@@ -53,6 +53,7 @@ from types import SimpleNamespace as NS
 TEMP_FOLDER = tempfile.mkdtemp(prefix="assistant5_quota_test_")
 os.environ["DATABASE_URL"] = f"sqlite:///{(Path(TEMP_FOLDER) / 'quota.db').as_posix()}"
 os.environ["MAIL_OUTBOX_DIR"] = str(Path(TEMP_FOLDER) / "outbox")
+os.environ["MAIL_OUTBOX_ONLY"] = "1"                  # never send real e-mail, whatever .env says
 for name in ("SMTP_USER", "SMTP_PASSWORD", "DEFAULT_TOKEN_QUOTA", "OWNER_EMAIL", "ADMIN_EMAILS", "APP_URL"):
     os.environ.pop(name, None)
 

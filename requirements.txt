@@ -44,6 +44,11 @@ pytesseract==0.3.13      # OCR also needs the Tesseract program (packages.txt on
 # --- database (toolbox/database.py): SQLite locally, Postgres when DATABASE_URL is set ---
 SQLAlchemy==2.1.10
 psycopg[binary]==3.3.10
+# Reading questions / requests / data from databases (toolbox/db_source.py; PostgreSQL uses psycopg above)
+PyMySQL==1.2.4                    # MySQL / MariaDB
+pymssql==2.4.8                    # SQL Server
+oracledb==26.2.0                  # Oracle (thin mode: no Oracle client needed)
+snowflake-sqlalchemy==2.1.0       # Snowflake (brings snowflake-connector-python)
 
 # --- optional "Sign in with Google" (st.login needs Authlib) ---
 Authlib==1.6.5

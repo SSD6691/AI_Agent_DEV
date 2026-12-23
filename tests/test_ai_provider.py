@@ -235,7 +235,7 @@ check("ollama defaults", (providers[1].model, providers[1].timeout, providers[1]
 check("order override", [x.name for x in ap.load_providers(dict(env, PROVIDER_ORDER="ollama,openai"))], ["ollama", "openai"])
 check("no openai key", [x.name for x in ap.load_providers({k: v for k, v in env.items() if k != "OPENAI_API_KEY"})],
       ["ollama"])
-raises("bad order", lambda: ap.load_providers(dict(env, PROVIDER_ORDER="openai,gemini")), contains="unknown")
+raises("bad order", lambda: ap.load_providers(dict(env, PROVIDER_ORDER="openai,klingon")), contains="unknown")
 check("empty env", ap.load_providers({}), [])
 raises("no providers", lambda: ap.ProviderChain([]), contains="No AI provider")
 
