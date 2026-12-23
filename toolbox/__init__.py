@@ -78,6 +78,11 @@ Example:
 
 from .errors import ToolboxError
 
+# The assistant's name, shown everywhere in the web app, the terminal, downloads and e-mails.
+# "विद्यावर्धिनी सखा" (Vidyāvardhinī Sakhā) = "the friend who grows knowledge".
+APP_NAME = "विद्यावर्धिनी सखा"
+APP_NAME_LATIN = "Vidyavardhini Sakha"          # for places that need plain Latin letters (file names, logs)
+
 # The tool modules are loaded when first imported, e.g. "from toolbox import dice".
 # (Not importing them here keeps "python -m toolbox.dice" demos warning-free.)
-__all__ = ["ToolboxError", "ai_provider", "avatar", "calculator", "dice", "document_reader", "document_search", "image_reader", "password_generator", "tool_learning", "world_clock"]
+__all__ = ["APP_NAME", "APP_NAME_LATIN", "ToolboxError", "ai_provider", "avatar", "calculator", "dice", "document_reader", "document_search", "image_reader", "password_generator", "tool_learning", "world_clock"]

@@ -24,8 +24,8 @@ run one job at a time (one GPU / one model).
     python tests/live/live_translate_benchmark.py --model rishi-indic  a trained local model against the base
                                                                        model (kept only if better)
 
-Results are merged into toolbox/languages/benchmark.json (used for the quality badges) and LANGUAGES.md is
-written again.
+Results are merged into toolbox/languages/benchmark.json (used for the quality badges) and the README's
+Appendix C (the language report) is written again.
 """
 
 
@@ -216,7 +216,7 @@ def main(argv):
         print(f"\n{candidate}: {decision['reason']}")
         return 0
     path = report.write_languages_markdown(benchmark=data)
-    print(f"\nSaved {report.BENCHMARK_FILE.name} and {path.name}.")
+    print(f"\nSaved {report.BENCHMARK_FILE.name} and the report in {path.name} (Appendix C).")
     return 0 if engines else 1
 
 

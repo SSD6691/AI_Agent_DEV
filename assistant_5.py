@@ -133,7 +133,7 @@ from dotenv import load_dotenv
 from openai import OpenAI, APIConnectionError, APIStatusError, APITimeoutError, OpenAIError
 
 try:
-    from toolbox import (activity, ai_provider, calculator, chat_export, database, dice, document_reader,
+    from toolbox import (APP_NAME, activity, ai_provider, calculator, chat_export, database, dice, document_reader,
                          document_search, translator,
                          formatting, image_reader, model_catalog, model_policy, ollama_manager, parallel,
                          password_generator, personas, quotas, tool_learning, world_clock, ToolboxError)
@@ -1573,7 +1573,7 @@ def export_chat(history, role, text):
     names = " ".join(chat_export.FORMATS)
     if not formats:
         raise CommandError(f"Usage: /export FORMAT [--with-secrets]   formats: {names}\n   e.g. /export pdf")
-    chat = chat_export.make_chat(chat_export.from_history(history), "Assistant 5 chat", role)
+    chat = chat_export.make_chat(chat_export.from_history(history), f"{APP_NAME} chat", role)
     if not chat["messages"]:
         raise CommandError("Nothing to save yet - ask something first (and keep memory on: 'memory on').")
     path = chat_export.save(chat, formats[0], document_reader.OUTPUT_FOLDER, hide_secrets=not keep)
@@ -2667,7 +2667,8 @@ def tool_schemas(groups):
 
 def build_system_prompt(role, groups):
     """
-    Build the system message text: role, stay-in-role rule, and the rules for the chosen tool groups.
+    Build the system message text: role, the assistant's name, stay-in-role rule, and the rules for the chosen
+    tool groups.
 
     Inputs:
         role (str):         The role description, e.g. "a friendly accountant".
@@ -2680,7 +2681,9 @@ def build_system_prompt(role, groups):
     rules = " ".join(GROUP_INSTRUCTIONS[group] for group in groups if group in GROUP_INSTRUCTIONS)
     maths = formatting.math_instruction(bool(STATE.get("web")))   # LaTeX on the web, plain text in the terminal
     persona = personas.persona_instruction(role)                  # superheroes: their voice (tone only)
-    return f"{intro}. {ROLE_INSTRUCTION} {persona} {ALL_ABILITIES} {CORE_INSTRUCTION} {maths} {rules}".strip()
+    name = (f"Your name is {APP_NAME} (Vidyāvardhinī Sakhā, \"the friend who grows knowledge\"); "
+            "say it when asked who you are.")
+    return f"{intro}. {name} {ROLE_INSTRUCTION} {persona} {ALL_ABILITIES} {CORE_INSTRUCTION} {maths} {rules}".strip()
 
 
 def run_tool(name, arguments):
@@ -5072,7 +5075,7 @@ def print_banner(index_report=None):
         None. Prints to the console.
     """
     print("=" * 66)
-    print("     My AI Assistant 5 (roles, memory, tools and YOUR FILES)")
+    print(f"     {APP_NAME} – my AI assistant (roles, memory, tools and YOUR FILES)")
     print("=" * 66)
     print_tools(index_report)
     print("\nAsk in plain English (\"What is the net pay in my payslip?\") or use a")

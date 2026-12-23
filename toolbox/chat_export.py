@@ -558,7 +558,7 @@ footer {{color: {c['muted']}; font-size: .85em; margin-top: 24px;}}
 <header><h1>{html.escape(chat['title'])}</h1><p>{html.escape(chat['role'] or 'assistant')}</p>
 <p>Exported {html.escape(chat['exported'])}</p></header>
 {chr(10).join(bubbles)}
-<footer>Downloaded from Assistant 5.</footer>
+<footer>Downloaded from विद्यावर्धिनी सखा.</footer>
 </body></html>"""
     return page.encode("utf-8")
 

@@ -10,7 +10,7 @@
 # MAGIC * **Public link** (Cloudflare quick tunnel, step 5) – anyone with the link; needs outbound internet from the cluster.
 # MAGIC
 # MAGIC For a permanent, managed deployment use **Databricks Apps** with the `app.yaml` in the project folder
-# MAGIC (see `SHARING.md`).
+# MAGIC (see the README, Appendix A).
 # MAGIC
 # MAGIC **Before you start**
 # MAGIC 1. Put the project in your workspace: *Workspace → Create → Git folder* (your repository), or import the zip made

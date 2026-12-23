@@ -16,14 +16,23 @@ What the page shows:
                      keep; quality check (translated back into English); word meanings. Results appear on
                      palm-leaf cards in the right font and direction, with a romanised line for Indian
                      languages, notes and warnings, and a copy box. ⇄ swaps the languages and moves the
-                     translation into the text box. Downloads: text, Word and PDF. The last 10 translations
+                     translation into the text box. Download: PDF (the only download format of the web app). The last 10 translations
                      of this visit are listed.
-                     Input: "Type or paste" (5,000 characters) or "Upload a file" (Word, PDF, text, Markdown,
-                     OpenDocument, RTF, HTML; 20,000 characters, read by toolbox/anuvada/files.py).
+                     Input: "Type or paste" (5,000 characters) or "Upload a file" (any type the document reader
+                     supports - Word, PDF, Excel, PowerPoint, CSV, text, pictures with OCR ...; 25 MB, 20,000
+                     characters, read by toolbox/page_files.py).
                      Rules first: "📏 What the rules found" shows the clean-up, spelling repairs, a recognised
                      verse and - after sandhi-viccheda - the meaning of every word (stem or root, grammar,
                      dictionary); each card says who translated it (📏 rules, 💾 saved answer, 🤖 engine);
                      "Mark as correct" keeps a translation so the same text is translated that way next time.
+    Ask, one by one - many requests typed, pasted or uploaded (any file type; Excel: one per row), each
+                     understood and answered on its own (toolbox/anuvada/questions.py): "Translate … into Tamil
+                     and Hindi", "What is 'thank you' in Bengali?", "Meaning of कर्मण्येवाधिकारस्ते", "Write …
+                     in Telugu script", "Split the sandhi in …", or plain text (into the chosen languages).
+                     Order: the rules -> IndicTrans2 (when installed) -> the local Ollama model (45 s) -> OpenAI.
+                     All requests run at the same time; one card per request appears in order with its steps
+                     (clean-up, sandhi equations in LaTeX, word meanings, who translated), the time and the
+                     tokens. Every answer is saved (page_results). Download: one PDF.
     Script converter tab - finds the language of a text and writes it in another script or romanisation
                      (rules only, no AI). "Every script at once" writes it in 43 scripts in parallel
                      (toolbox/anuvada/all_scripts.py): the 21 Indian languages of this page, old Indian
@@ -31,7 +40,7 @@ What the page shows:
                      countries (Sinhala, Thai, Lao, Khmer, Burmese, Tibetan, Javanese, Balinese, Cyrillic,
                      Greek, Armenian, Georgian, Hebrew, Arabic, Japanese katakana, Korean hangul, Chinese
                      Pinyin-style) and the romanisations; ≈ marks a script that cannot show every sound.
-                     The cards can be downloaded as one text file.
+                     The cards can be downloaded as one PDF.
 
 Urdu on this page:
     - It is left out of the From, To and script lists (EXCLUDED_LANGUAGES).
@@ -51,16 +60,18 @@ This file is run by st.navigation (app.py) as a page script; it calls render() a
 """
 
 import datetime
+import time
 
 import streamlit as st
 
 import assistant_5 as a5
-from toolbox import ToolboxError, chat_export, indictrans, role_themes, translator, vedic_theme
+from toolbox import ToolboxError, ai_provider, chat_export, indictrans, role_themes, translator, vedic_theme
+from toolbox import math_latex
 from toolbox.anuvada import all_scripts
 from toolbox import languages as langs
 from toolbox.languages import detect as ldetect, transliterate as ltrans
 from toolbox.languages.scripts import SCRIPTS
-from webui import indic_fonts, session
+from webui import history, indic_fonts, rich_output, session
 
 PAGE_NAME = "अनुवाद"
 EXCLUDED_LANGUAGES = {"urdu"}            # not offered on this page (the chat still has them)
@@ -220,7 +231,9 @@ def run_translation(text, targets, source, tone, keep, quality_check, gloss, eng
     """
     ss = st.session_state
     chain = ss.get("chain")                            # None: the rules (and IndicTrans2) may still answer
-    with a5.use_state(ss.engine):
+    started = history.timer()
+    details = {"source": source, "targets": [str(t) for t in targets], "engine": engine}
+    with a5.use_state(ss.engine), ai_provider.capture_usage() as usage:
         recorder = a5.STATE.get("recorder")
         if recorder is not None and chain is not None:
             a5.set_chain_context(chain, recorder.chain_context("translate"))
@@ -228,16 +241,41 @@ def run_translation(text, targets, source, tone, keep, quality_check, gloss, eng
             result = translator.translate(text, targets, client=chain, source=source, tone=tone, keep=keep,
                                           quality_check=quality_check, gloss=gloss, max_chars=max_chars,
                                           engine=engine)
+        except Exception as error:                     # a failed translation is saved too, then shown
+            history.record("anuvada", text, str(error), started=started, usage=usage, ok=False, details=details)
+            raise
         finally:
             if recorder is not None and chain is not None:
                 a5.set_chain_context(chain, recorder.chain_context("chat"))
         if recorder is not None:
             names = ",".join(str(t) for t in targets)
             a5.record_safely(recorder.command, f"[अनुवाद] /translate to {names} {text[:500]}",
-                             translator.format_result(result)[:4000])
+                             translator.format_result(result)[:4000], False)
         a5.save_translation(result, text, "web")
+    details["layers"] = [entry.get("layer") for entry in result["results"]]
+    history.record("anuvada", text, translator.format_result(result), layer=translation_layer(result),
+                   started=started, usage=usage, ok=all(entry["ok"] for entry in result["results"]), details=details)
     remember_targets(targets)
     return result
+
+
+def translation_layer(result):
+    """
+    Who translated, when no AI call was made: the rules, a saved answer or IndicTrans2.
+
+    Inputs:
+        result (dict): translator.translate() result.
+
+    Returns:
+        str: "rules", "cache", "indictrans" or "ai".
+    """
+    layers = {entry.get("layer") for entry in result.get("results", [])}
+    engines = " ".join(e for entry in result.get("results", []) for e in entry.get("engines", []))
+    if layers <= {"rules"}:
+        return "rules"
+    if layers <= {"rules", "saved"}:
+        return "cache"
+    return "indictrans" if "IndicTrans" in engines else "ai"
 
 
 def remember_targets(targets):
@@ -308,18 +346,18 @@ def show_result(result):
     for number, entry in enumerate(result["results"]):
         st.html(indic_fonts.card_html(entry))
         st.caption(layer_line(entry))
-        for note in entry["notes"]:
-            st.caption(f"ℹ️ {note}")
+        for note in entry["notes"]:                     # AI notes may hold maths, $ or *: drawn safely
+            rich_output.caption(note, "ℹ️ ")
         if entry.get("quality"):
             quality = entry["quality"]
             st.caption(f"{BADGE_ICONS.get(quality['badge'], '')} Benchmark quality for this language with "
-                       f"{quality['engine']}: **{quality['badge']}** (score {quality['score']}) - see LANGUAGES.md")
+                       f"{quality['engine']}: **{quality['badge']}** (score {quality['score']}) - see the README, Appendix C")
         if entry["warning"]:
-            st.warning(entry["warning"], icon=":material/warning:")
+            st.warning(math_latex.step_markdown(entry["warning"]), icon=":material/warning:")
         if entry["errors"]:
             st.error("Some parts could not be translated: " + "; ".join(entry["errors"][:3]))
         if entry["back_translation"]:
-            st.caption(f"Back into English: {entry['back_translation']}")
+            st.caption(f"Back into English: {math_latex.md_escape(entry['back_translation'])}")
         if entry["gloss"]:
             st.dataframe([{"word": g.get("word", ""), "meaning": g.get("meaning", "")} for g in entry["gloss"][:40]],
                          hide_index=True, key=f"anuvada_gloss_{number}")
@@ -409,7 +447,11 @@ def rules_panel(rules):
     sanskrit_text = analysis.get("language") == "sanskrit"
     with st.expander("📏 What the rules found (before any AI)", expanded=sanskrit_text and bool(rows)):
         for note in notes:
-            st.caption(f"• {note}")
+            st.caption(f"• {math_latex.md_escape(note)}")
+        equations = math_latex.sandhi_latex(rules) if sanskrit_text else []
+        if equations:                                   # वसुधैव = वसुधा + एव, roots as √गम्, drawn by KaTeX
+            st.markdown("**Sandhi**")
+            st.markdown("  \n".join(f"${line}$" for line in equations))
         if rows:
             st.markdown("**Words after sandhi-viccheda**" if sanskrit_text else "**Word meanings**")
             st.dataframe(rows, hide_index=True, key="anuvada_word_table",
@@ -417,7 +459,7 @@ def rules_panel(rules):
                              "grammar and its dictionary meaning",
                          column_config={"meaning": st.column_config.TextColumn("meaning", width="large")})
             if rules.get("literal"):
-                st.caption(f"Word by word: {rules['literal']}")
+                st.caption(f"Word by word: {math_latex.md_escape(rules['literal'])}")
         elif sanskrit_text and not analysis.get("ready", True):
             st.caption(f"The Sanskrit word analysis is not installed ({analysis.get('reason')}). An admin can set it "
                        "up under Admin → Translation engines.")
@@ -425,7 +467,8 @@ def rules_panel(rules):
 
 def downloads(result):
     """
-    Download the translation as text, Word or PDF (every Indian script drawn with its own font).
+    Download the translation as a PDF (every Indian script drawn with its own font). Downloads in the web app
+    are always PDF.
 
     Inputs:
         result (dict): translator.translate() result.
@@ -434,7 +477,6 @@ def downloads(result):
         None.
     """
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
-    text = translator.format_result(result)
     messages = [{"who": "user", "text": st.session_state.get("anuvada_last_text", ""), "time": "", "qr": [],
                  "secret": False}]
     for entry in result["results"]:
@@ -443,13 +485,7 @@ def downloads(result):
                          "secret": False})
     chat = chat_export.make_chat(messages, f"{PAGE_NAME} translation", "Rishi", "rishi")
     name = st.session_state.get("anuvada_last_name") or "anuvada"
-    row = st.container(horizontal=True)
-    row.download_button("Download text", data=text.encode("utf-8"), file_name=f"{name}_{stamp}.txt",
-                        mime="text/plain", icon=":material/description:", key="anuvada_dl_txt")
-    row.download_button("Download Word", data=lambda: chat_export.export(chat, "docx")[0],
-                        file_name=f"{name}_{stamp}.docx", icon=":material/article:", key="anuvada_dl_docx",
-                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-    row.download_button("Download PDF", data=lambda: chat_export.export(chat, "pdf")[0],
+    st.download_button("Download PDF", data=lambda: chat_export.export(chat, "pdf")[0],
                         file_name=f"{name}_{stamp}.pdf", icon=":material/picture_as_pdf:", key="anuvada_dl_pdf",
                         mime="application/pdf")
 
@@ -551,8 +587,9 @@ def translate_tab(dark):
 
 def upload_box():
     """
-    Upload a file to translate (Word, PDF, text, Markdown, OpenDocument, RTF, HTML): its text is read at once
-    (toolbox/anuvada/files.py) and shown in a preview; the translation is downloaded as text, Word or PDF.
+    Upload a file to translate - any type the document reader supports (Word, PDF, Excel, PowerPoint, CSV,
+    OpenDocument, RTF, HTML, text, pictures with OCR ...): its text is read at once (toolbox/page_files.py) and
+    shown in a preview; the translation is downloaded as a PDF.
 
     Inputs:
         None (stores {"name", "text", "characters", "sections", "truncated", "kind"} in anuvada_upload).
@@ -567,7 +604,8 @@ def upload_box():
                                    f"{FILE_MAX_CHARS:,} characters are translated.")
     if upload is None:
         ss.anuvada_upload = None
-        st.caption("Word, PDF, text, Markdown, OpenDocument, RTF or HTML – the text is read here; pictures are not read.")
+        st.caption("Any document, spreadsheet, presentation, text or picture file – its text is read here "
+                   "(pictures with OCR). The translation downloads as a PDF.")
         return
     signature = f"{upload.name}|{upload.size}"
     if (ss.get("anuvada_upload") or {}).get("signature") != signature:
@@ -583,6 +621,209 @@ def upload_box():
                + (f" · only the first {FILE_MAX_CHARS:,} characters are translated" if info["truncated"] else ""))
     with st.expander("Preview", icon=":material/visibility:"):
         st.text(info["text"][:3000] + ("…" if len(info["text"]) > 3000 else ""))
+
+
+# ---------------------------------------------------------------------------
+# Ask, one by one
+# ---------------------------------------------------------------------------
+ASK_EXAMPLES = ("1. Translate 'Good morning, my friend' into Tamil and Hindi\n"
+                "2. What is 'thank you' in Bengali?\n"
+                "3. Meaning of कर्मण्येवाधिकारस्ते\n"
+                "4. Split the sandhi in वसुधैव कुटुम्बकम्\n"
+                "5. Write नमस्ते भारत in Telugu script\n"
+                "6. सत्यमेव जयते")
+ASK_BADGES = {"rules": "📏 Rules (no AI)", "cache": "💾 Saved answer", "indictrans": "🔤 IndicTrans2 (offline)",
+              "ollama": "🦙 Ollama", "openai": "🤖 OpenAI", "ai": "🤖 AI", "server": "🖥️ AI server",
+              "error": "⚠️ Not answered"}
+
+
+def use_ask_examples():
+    """
+    Fill the request box with example requests (a button callback).
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    st.session_state.anuvada_ask_text = ASK_EXAMPLES
+    st.session_state.anuvada_ask_mode = "type"
+
+
+def ask_input():
+    """
+    The request box or the file upload of the "Ask, one by one" tab.
+
+    Inputs:
+        None.
+
+    Returns:
+        tuple[str, str | None]: (the text, the document kind or None).
+    """
+    from toolbox import page_files
+    ss = st.session_state
+    mode = st.segmented_control("Requests", ["type", "file"], key="anuvada_ask_mode", default="type", required=True,
+                                format_func={"type": "✍️ Type or paste", "file": "📄 Upload a file"}.get,
+                                label_visibility="collapsed")
+    if mode == "type":
+        st.text_area("Requests", key="anuvada_ask_text", height=170, max_chars=FILE_MAX_CHARS,
+                     placeholder="One request per line, e.g.\n1. Translate 'Good morning' into Tamil and Hindi\n"
+                                 "2. Meaning of धर्म\n3. Write नमस्ते in Telugu script")
+        st.button("Try example requests", icon=":material/lightbulb:", key="anuvada_ask_examples",
+                  on_click=use_ask_examples, type="tertiary")
+        return ss.get("anuvada_ask_text") or "", None
+    upload = st.file_uploader("File with requests", type=page_files.EXTENSIONS, key="anuvada_ask_file",
+                              help="Any document, spreadsheet (one request per row), presentation, text or picture file.")
+    if upload is None:
+        ss.anuvada_ask_upload = None
+        return "", None
+    signature = f"{upload.name}|{upload.size}"
+    if (ss.get("anuvada_ask_upload") or {}).get("signature") != signature:
+        try:
+            info = page_files.read_upload(upload.name, upload.getvalue(), max_chars=FILE_MAX_CHARS, purpose="answered")
+            ss.anuvada_ask_upload = dict(info, signature=signature)
+        except ToolboxError as error:
+            ss.anuvada_ask_upload = None
+            st.error(str(error), icon=":material/error:")
+            return "", None
+    info = ss.anuvada_ask_upload
+    st.caption(f"📄 {info['name']} · {info['characters']:,} characters")
+    return info["text"], info.get("kind")
+
+
+def show_ask_answer(item):
+    """
+    One request's card: the request, who answered, the answer (palm-leaf cards), its steps, time and tokens.
+
+    Inputs:
+        item (dict): toolbox.anuvada.questions.answer() result.
+
+    Returns:
+        None.
+    """
+    from toolbox.anuvada import questions
+    usage = item.get("usage") or {}
+    badge = ASK_BADGES.get(item["layer"], item["layer"])
+    with st.container(border=True):
+        st.markdown(f"**Request {item['number']}** · {questions.KIND_LABELS.get(item['kind'], item['kind'])} · {badge}")
+        st.markdown("> " + math_latex.md_escape(item["request"]))
+        for translation in item.get("translations") or []:
+            st.html(indic_fonts.card_html({"label": translation["label"], "target": translation["target"],
+                                           "text": translation["text"], "romanised": translation.get("romanised"),
+                                           "engines": translation.get("engines")}))
+            for note in translation.get("notes") or []:
+                rich_output.caption(note, "ℹ️ ")
+        if item.get("script_result"):
+            st.html(all_scripts.fonts_css([item["script_result"]]) + all_scripts.card_html(item["script_result"]))
+        if item.get("message"):
+            (st.info if item["ok"] or item["kind"] == "excluded" else st.error)(item["message"])
+        if item.get("steps"):
+            with st.expander(f"Steps ({len(item['steps'])})", icon=":material/format_list_numbered:",
+                             expanded=item["kind"] in ("sandhi", "meaning")):
+                st.markdown("\n".join(f"{n}. {step}" for n, step in enumerate(item["steps"], 1)))
+        st.caption(f"{badge} · {item['seconds']} s · {usage.get('input_tokens', 0):,} in / "
+                   f"{usage.get('output_tokens', 0):,} out / {usage.get('total_tokens', 0):,} tokens")
+
+
+def ask_pdf(items):
+    """
+    All answers of the "Ask, one by one" tab as one PDF.
+
+    Inputs:
+        items (list[dict]): questions.answer() results.
+
+    Returns:
+        bytes: The PDF.
+    """
+    from toolbox.anuvada import questions
+    messages = []
+    for item in items:
+        messages.append({"who": "user", "text": f"Request {item['number']}: {item['request']}", "time": "", "qr": [],
+                         "secret": False})
+        messages.append({"who": "assistant", "text": f"{ASK_BADGES.get(item['layer'], item['layer'])}\n"
+                                                     f"{questions.answer_text(item)}", "time": "", "qr": [],
+                         "secret": False})
+    return chat_export.export(chat_export.make_chat(messages, f"{PAGE_NAME} – answers", "Rishi", "rishi"), "pdf")[0]
+
+
+def ask_tab():
+    """
+    The "Ask, one by one" tab: requests (typed or uploaded), the default languages, Answer, the cards and the PDF.
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    from toolbox.anuvada import questions
+    ss = st.session_state
+    text, kind = ask_input()
+    keys = language_keys()
+    ss.setdefault("anuvada_ask_to", [t for t in (ss.get("anuvada_to") or ["hindi"]) if t in keys][:MAX_TARGETS]
+                  or ["hindi"])
+    st.multiselect("Translate into (when a request does not name a language)", keys, key="anuvada_ask_to",
+                   max_selections=MAX_TARGETS, format_func=target_label)
+    requests = [questions.parse_request(r, ss.get("anuvada_ask_to") or []) for r in questions.split_requests(text, kind)]
+    left, right = st.columns([2, 1], vertical_alignment="center")
+    clicked = left.button(f"Answer {len(requests)} request(s)" if len(requests) > 1 else "Answer", type="primary",
+                          icon=":material/translate:", key="anuvada_ask_go", disabled=not requests, width="stretch")
+    right.caption("📏 rules · 🔤 IndicTrans2 · 🦙 Ollama · 🤖 OpenAI")
+    if clicked:
+        ss.anuvada_ask_answers = run_requests(requests)
+    elif ss.get("anuvada_ask_answers"):
+        for item in ss.anuvada_ask_answers:
+            show_ask_answer(item)
+    items = ss.get("anuvada_ask_answers") or []
+    if items:
+        free = sum(1 for i in items if i["layer"] in ("rules", "cache", "indictrans"))
+        st.caption(f"{len(items)} answer(s) · {free} without any AI model · "
+                   f"{sum((i.get('usage') or {}).get('total_tokens', 0) for i in items):,} tokens")
+        row = st.container(horizontal=True)
+        row.download_button("Download the answers (PDF)", data=lambda: ask_pdf(items),
+                            file_name=f"anuvada_answers_{datetime.datetime.now():%Y%m%d_%H%M}.pdf",
+                            mime="application/pdf", icon=":material/picture_as_pdf:", key="anuvada_ask_pdf")
+        if row.button("Clear the answers", icon=":material/delete_sweep:", key="anuvada_ask_clear"):
+            ss.anuvada_ask_answers = []
+            st.rerun()
+
+
+def run_requests(requests):
+    """
+    Answer the requests (all at the same time), showing each card as soon as it is ready, in order, and save
+    each answer in the visitor's history.
+
+    Inputs:
+        requests (list[dict]): From questions.parse_request().
+
+    Returns:
+        list[dict]: The answers.
+    """
+    from toolbox.anuvada import questions
+    ss = st.session_state
+    chain = ss.get("chain")
+    items = []
+    progress = st.progress(0.0, text=f"Working on {len(requests)} request(s)…")
+    with a5.use_state(ss.engine):
+        recorder = a5.STATE.get("recorder")
+        if recorder is not None and chain is not None:
+            a5.set_chain_context(chain, recorder.chain_context("translate"))
+        try:
+            for item in questions.answer_stream(requests, chain=chain):
+                items.append(item)
+                show_ask_answer(item)
+                history.record("anuvada", item["request"], questions.answer_text(item),
+                               layer=item["layer"] if item["layer"] != "error" else "rules",
+                               started=time.perf_counter() - float(item.get("seconds") or 0), usage=item.get("usage"),
+                               ok=bool(item["ok"] or item["kind"] == "excluded"), item=item["number"],
+                               details={"mode": "ask", "kind": item["kind"], "targets": item.get("targets")})
+                progress.progress(len(items) / len(requests), text=f"{len(items)} of {len(requests)} answered")
+        finally:
+            if recorder is not None and chain is not None:
+                a5.set_chain_context(chain, recorder.chain_context("chat"))
+    progress.empty()
+    return items
 
 
 # ---------------------------------------------------------------------------
@@ -656,6 +897,7 @@ def convert_one(text, target, source):
     Returns:
         None.
     """
+    started = history.timer()
     if target in EXTRA_SCRIPTS:
         result = all_scripts.convert(text, target, source=source)
         if not result["converted"]:
@@ -672,8 +914,9 @@ def convert_one(text, target, source):
         st.html(f'<div class="palm-card"><h4>{target_name(result["target"])}</h4>'
                 f'{indic_fonts.text_html(result["text"], result["target"])}</div>')
         notes, output = result["notes"], result["text"]
+    history.record("anuvada", text, output, started=started, details={"mode": "script", "target": target})
     for note in notes:
-        st.caption(f"ℹ️ {note}")
+        st.caption(f"ℹ️ {math_latex.md_escape(note)}")
     with st.expander("Copy", icon=":material/content_copy:"):
         st.code(output, language=None, wrap_lines=True)
 
@@ -693,7 +936,10 @@ def convert_everything(text, source):
     if detected_excluded(text, "auto"):
         st.info(EXCLUDED_MESSAGE)
         return
+    started = history.timer()
     result = all_scripts.convert_all(text, source=source)
+    history.record("anuvada", text, all_scripts.as_text(result), started=started,
+                   ok=bool(result["converted"]), details={"mode": "every script", "scripts": len(result["results"])})
     if not result["converted"]:
         ss.pop("anuvada_all_result", None)
         st.info("Nothing to convert. Use an Indian script, or say which romanisation Latin letters use.")
@@ -732,10 +978,18 @@ def show_everything(result):
                     for note in notes:
                         st.caption(f"• {note}")
     text = all_scripts.as_text(result)
+    messages = [{"who": "user", "text": st.session_state.get("anuvada_script_text", ""), "time": "", "qr": [],
+                 "secret": False}]
+    for item in result["results"]:
+        mark = " ≈" if item.get("approximate") else ""
+        messages.append({"who": "assistant", "text": f"{item['name']}{mark} – {item['where']}\n"
+                                                     f"{item.get('text') or item.get('error', '')}",
+                         "time": "", "qr": [], "secret": False})
+    chat = chat_export.make_chat(messages, f"{PAGE_NAME} – every script", "Rishi", "rishi")
     left, right = st.columns(2)
-    left.download_button("Download every script (text)", text.encode("utf-8"), file_name="every_script.txt",
-                         mime="text/plain", icon=":material/download:", key="anuvada_all_download",
-                         width="stretch")
+    left.download_button("Download every script (PDF)", data=lambda: chat_export.export(chat, "pdf")[0],
+                         file_name="every_script.pdf", mime="application/pdf", icon=":material/picture_as_pdf:",
+                         key="anuvada_all_download", width="stretch")
     with right.popover("Copy as text", icon=":material/content_copy:", width="stretch"):
         st.code(text, language=None, wrap_lines=True)
 
@@ -803,8 +1057,8 @@ def render():
         st.stop()
     dark = apply_vedic_look()
     header(dark)
-    tabs = st.tabs(["🪔 Translate", "🔁 Script converter"])
-    parts = (lambda: translate_tab(dark), script_tab)
+    tabs = st.tabs(["🪔 Translate", "❓ Ask, one by one", "🔁 Script converter"])
+    parts = (lambda: translate_tab(dark), ask_tab, script_tab)
     for tab, part in zip(tabs, parts):
         with tab:
             try:

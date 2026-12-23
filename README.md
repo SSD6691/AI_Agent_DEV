@@ -1,6 +1,7 @@
-# Assistant 5: an AI agent with tools, files, roles and a face
+# विद्यावर्धिनी सखा (Assistant 5): an AI agent with tools, files, roles and a face
 
-Assistant 5 is a production-style AI agent written in Python. You can use it in a **terminal**
+**विद्यावर्धिनी सखा** (*Vidyāvardhinī Sakhā*, "the friend who grows knowledge" – the project started as
+"Assistant 5", and the files keep that name) is a production-style AI agent written in Python. You can use it in a **terminal**
 (`assistant_5.py`) or as a **web app** (`app.py`, built with Streamlit) that other people can use.
 
 It answers questions with **real tools first**: a calculator, a maths library of 537 operations, 268 physics, 126 chemistry and 139 computer-science calculators,
@@ -26,29 +27,29 @@ uploaded files and the **input / output / total tokens** of every AI call – an
 | | |
 |---|---|
 | 🧠 **AI** | OpenAI first (`gpt-6-luna` by default – the cheapest model, 8/8 in the benchmark), with a local **Ollama** model as an automatic fallback |
-| 🎛️ **Model choice** | Pick any of 20 OpenAI and 20 Ollama models (web sidebar or `/model`); official prices, GPU fit, recommendations; local models are **downloaded automatically** ([MODELS.md](MODELS.md)) |
+| 🎛️ **Model choice** | Pick any of 20 OpenAI and 20 Ollama models (web sidebar or `/model`); official prices, GPU fit, recommendations; local models are **downloaded automatically** ([Appendix B](#12-appendix-b-choosing-an-ai-model)) |
 | 🧮 **Tools** | 24 AI tools in 6 groups + 25 quick commands; the AI is told to *always* use a tool for facts |
 | 📁 **Files** | 14 kinds of document + 96 image formats, BM25 search with citations ("payslip.pdf, page 1") |
 | 🖼️ **Images** | Facts/EXIF/GPS, text via OCR (Tesseract), descriptions via a local vision model |
 | 🎓 **Learning** | When no tool fits, the AI can write a new one: safety-checked, sandbox-tested, saved only after you approve |
 | 🎭 **Roles & avatar** | 26 drawn avatar themes × 7 expressions, made locally as SVG (incl. a Rishi – a Vedic sage); 31 ready-made roles incl. 20 superheroes |
 | 🦸 **Superhero looks** | Each hero gets its own page: colours, original background pattern, Google fonts, emblem, logo, tab icon, motto, corner style, avatar colours (tone only – tools and facts unchanged) |
-| ⬇️ **Chat download** | 11 formats (DOCX, PDF, XLSX, PPTX, HTML, MD, TXT, CSV, JSON, PNG, JPEG) in the role's colours; generated passwords and PINs left out by default |
+| ⬇️ **Downloads** | the web app downloads **PDF only** (chat, saved conversations, translations, every-script cards, QR codes), every script printed correctly; the terminal keeps 11 formats (DOCX, PDF, XLSX, PPTX, HTML, MD, TXT, CSV, JSON, PNG, JPEG); generated passwords and PINs left out by default |
 | 👤 **Accounts** | Sign up with e-mail (confirmed by code), password or one-time code (OTP) sign-in, forgot password, Google sign-in, admins |
 | 🗄️ **Database** | SQLite locally or Postgres (`DATABASE_URL`): users, conversations, messages, tool calls, files, token usage, audit log |
 | 🎟️ **Token allowance** | Per-account allowance (default 100,000), checked before every AI call; renewal requests approved by admins, e-mail notifications |
 | ⚡ **Parallel** | Many visitors answered at once, parallel tool calls, files parsed in parallel processes, parallel OCR and dashboards |
 | ➗ **Readable maths** | LaTeX drawn properly on the web (`$$ M = \frac{275625}{525} $$`), plain Unicode in the terminal (`M = 275625/525 = 525`) |
 | 🎨 **Role looks** | 26 page looks (+ 20 hero looks and a Vedic dusk look) (colours, background, fonts) that follow the role, text-size control, all checked for WCAG contrast |
-| 🔗 **Sharing** | Public link (`share_app.py`), Streamlit Cloud + Neon, Google Colab, Databricks notebook and Databricks Apps ([SHARING.md](SHARING.md)) |
+| 🔗 **Sharing** | Public link (`share_app.py`), Streamlit Cloud + Neon, Google Colab, Databricks notebook and Databricks Apps ([Appendix A](#11-appendix-a-sharing-the-app-step-by-step)) |
 | 🔒 **Privacy & safety** | ID numbers masked before cloud AI, file text treated as data, two-layer code sandbox, hashed passwords and codes, generated secrets never stored, a chemistry safety guardrail that refuses weapons, drugs and harm before any AI model is asked |
 | 📜 **Grammar** | 22 Indian languages × 5 levels (primary school to university) × 60 topics; a pack for every language (full Hindi and Sanskrit packs); exact Sanskrit sandhi, noun and verb forms, Hindi verb and noun tables and Tamil case and verb forms; alphabet charts for all 22; practice rounds; the Rishi AI tutor |
-| 🌏 **Languages & translation** | The **अनुवाद** page (its name is shown in Devanagari only) in a Vedic look (dawn and dusk, palm-leaf cards, ॐ-in-lotus emblem, a toran garland, a faint **Vedic mantra watermark** – the Gāyatrī mantra at dawn, the Śānti mantra at dusk) with two tabs, **Translate** and **Script converter**, for 21 Indian languages (Urdu is not offered there; the chat still translates it). In the chat and the terminal: **translate** between all 22 Indian languages of the Eighth Schedule, English, Russian, Chinese, Japanese, French and 23 more (any other language by name, best effort) – several languages at once, in parallel, with romanised lines and an optional quality check; automatic detection of the language of any text, conversion between scripts (Devanagari ↔ Tamil ↔ Ol Chiki ↔ Meetei Mayek ↔ Urdu ↔ IAST …) and a śloka in 43 scripts at once (Brahmi, Thai, Khmer, Greek, Hebrew, katakana, hangul …), native digits, numbers in words (lakh/crore), Noto fonts for every script |
+| 🌏 **Languages & translation** | The **अनुवाद** page (its name is shown in Devanagari only) in a Vedic look (dawn and dusk, palm-leaf cards, ॐ-in-lotus emblem, a toran garland, a faint **Vedic mantra watermark** – the Gāyatrī mantra at dawn, the Śānti mantra at dusk) with three tabs, **Translate**, **Ask, one by one** (many requests answered with steps: rules → IndicTrans2 → Ollama → OpenAI) and **Script converter**, for 21 Indian languages (Urdu is not offered there; the chat still translates it). In the chat and the terminal: **translate** between all 22 Indian languages of the Eighth Schedule, English, Russian, Chinese, Japanese, French and 23 more (any other language by name, best effort) – several languages at once, in parallel, with romanised lines and an optional quality check; automatic detection of the language of any text, conversion between scripts (Devanagari ↔ Tamil ↔ Ol Chiki ↔ Meetei Mayek ↔ Urdu ↔ IAST …) and a śloka in 43 scripts at once (Brahmi, Thai, Khmer, Greek, Hebrew, katakana, hangul …), native digits, numbers in words (lakh/crore), Noto fonts for every script |
 | 📚 **Literature** *(chat and terminal)* | About 210 works of the 22 languages: cards with author, period, summary, awards and copyright status (unconfirmed titles marked, nothing invented); public-domain texts (Gita, Ramayana, Mahabharata, Gitanjali, Shakuntala …) searched with citations; *Ask the Rishi about this work*; a quiz |
 | 🎓 **Study roadmap** *(being built)* | Math, physics, chemistry and computer science from primary school to PhD ([ROADMAP.md](ROADMAP.md)): topics, free resources with live-checked links (plus 🌐 resources from the open internet), textbooks, checkpoints, prerequisites, an AI-agent shortcut; `/roadmap` and a chat tool |
-| 🧰 **Tool pages** | Their own pages in the top bar: **🧮 Calculator** (all 1,070 maths, physics, chemistry and computer-science calculators, primary school → PhD, each with a ready-filled form built from the calculator itself; no AI), **🔐 Strong password** (passwords, passphrases, PINs, strength check), **🎲 Roll dice** and **🕰️ World clock** (cities and a time-zone converter); the left panel (persona, files, AI model, settings) is on every page |
+| 🧰 **Tool pages** | Their own pages in the top bar: **🧮 Calculator** (**ask questions** – typed, pasted or uploaded, one or many, mixed subjects – answered one by one with LaTeX steps: the toolbox first, then Ollama, then OpenAI; and all 1,070 maths, physics, chemistry and computer-science calculators, primary school → PhD, each with a ready-filled form built from the calculator itself; no AI), **🔐 Strong password** (passwords, passphrases, PINs, strength check), **🎲 Roll dice** and **🕰️ World clock** (cities and a time-zone converter); the left panel (persona, files, AI model, settings) is on every page |
 | 📏 **Rules-first translation** | Every translation is worked out by rules first, the same way every time: clean-up (Unicode, invisible characters, dandas), a phrase book of famous verses and phrases (also recognised when typed with letters wrong or missing, with the differences shown), approved translations, Sanskrit **sandhi-viccheda** with the grammar and dictionary meaning of every word (vidyut + Monier-Williams), dictionary meanings for single words. Only what the rules cannot answer goes to IndicTrans2 or the AI – with what the rules found as a reference – and the AI's answers are kept, so the same text always gives the same translation |
-| ✅ **Tested** | 48 automated test suites (no network needed) on Python 3.15, plus live tests and a model benchmark |
+| ✅ **Tested** | 53 automated test suites (no network needed) on Python 3.15, plus live tests and a model benchmark |
 
 ---
 
@@ -95,6 +96,9 @@ uploaded files and the **input / output / total tokens** of every AI call – an
 8. [Troubleshooting](#8-troubleshooting)
 9. [Limitations and roadmap](#9-limitations-and-roadmap)
 10. [How the project grew](#10-how-the-project-grew)
+11. [Appendix A: Sharing the app (step by step)](#11-appendix-a-sharing-the-app-step-by-step)
+12. [Appendix B: Choosing an AI model](#12-appendix-b-choosing-an-ai-model)
+13. [Appendix C: Languages – quality and coverage](#13-appendix-c-languages--quality-and-coverage)
 
 ---
 
@@ -119,7 +123,7 @@ Optional extras:
 | Extra | What it adds | How |
 |---|---|---|
 | **Ollama** + `qwen3:4b` | Local AI used when OpenAI is unavailable (or the only AI, without a key) | Install from ollama.com, then `ollama pull qwen3:4b` |
-| Vision model | Describes pictures (Level 3 image understanding) | Admin page → Models (downloads it for you), or `/model qwen3.5:4b`; see [MODELS.md](MODELS.md) |
+| Vision model | Describes pictures (Level 3 image understanding) | Admin page → Models (downloads it for you), or `/model qwen3.5:4b`; see [Appendix B](#12-appendix-b-choosing-an-ai-model) |
 | **Tesseract** | Reads text in images and scanned PDFs (OCR) | Windows: UB Mannheim installer · Linux: `apt install tesseract-ocr` |
 | **lingua** (Python 3.15 only) | Better detection of world languages (English, French, Russian …). On older Pythons `requirements.txt` installs it; without it a built-in word list is used | `pip install --no-deps lingua-language-detector==1.3.4` |
 
@@ -270,20 +274,20 @@ app's own simple designs – no official logos, costumes, artwork or quotes are 
 | Page | Who | What you can do |
 |---|---|---|
 | **Sign in** | everyone not signed in | sign in with password or an e-mailed code, create an account, reset a forgotten password, Google |
-| **Chat** | signed-in users | the assistant: questions, tools, files, roles, quick commands; token meter in the sidebar |
-| **🧮 Calculator** | signed-in users | every calculator of the toolbox (maths 537, physics 268, chemistry 126, computer science 139): choose the subject, then *Browse by stage* (stage → topic → calculator) or *Search* ("compound interest", "half life"); the form is filled with the calculator's example, so **Calculate** works at once; headline values, steps and all the details; the last 10 results. Worked out by the toolbox, never by the AI |
-| **🔐 Strong password** | signed-in users | password (length, character types, no look-alikes, up to 10 at once), passphrase, PIN (weak patterns refused) and *Check a password*; strength, bits and crack time; nothing is saved or sent to an AI |
-| **🎲 Roll dice** | signed-in users | d4 … d100 or any number of sides, 1–20 dice, faces ⚀–⚅, total, lowest and highest, the chance of the total for two dice, earlier rolls |
-| **🕰️ World clock** | signed-in users | clock cards for chosen cities (any city or time zone can be typed), refreshed every 30 s; convert a time between two places |
-| **🪔 अनुवाद** | signed-in users | two tabs in the Vedic look (a faint Vedic mantra behind the page, switchable): **Translate** (type or **upload a file** – Word, PDF, text, Markdown, OpenDocument, RTF, HTML; detect, translate into up to 5 languages at once, swap ⇄, quality check; **📏 What the rules found** with the word-meaning table after sandhi-viccheda; each card says who translated it – 📏 rules, 💾 saved answer or 🤖 engine; **Mark as correct**; copy and download as text, Word or PDF) and **Script converter** (detect a language, change the script, or **every script at once**: a śloka in 43 scripts – the 21 Indian languages, old Indian scripts, the scripts of other countries and romanisations – no AI). 21 Indian languages – Urdu is not offered on this page. Grammar, alphabets, practice and literature are in the chat (§2.8–2.10, §3.27) |
-| **My account** | signed-in users | allowance, tokens per day (input/output), per model, **request more tokens**, profile and look, password, earlier conversations |
+| **Chat** | signed-in users | the assistant: questions, tools, files (upload any type in the left panel), roles, quick commands (typing "roll two dice" or "make a password" still works; the buttons moved to their own pages); token meter in the sidebar |
+| **🧮 Calculator** | signed-in users | **❓ Ask questions**: choose *Automatic* or one or more subjects, type / paste questions or upload a file of any type (Excel: one question per row); **Solve** answers them all at the same time and shows one card per question in order – the toolbox's calculators first (📏 no AI, no tokens), then the local 🦙 Ollama model (45 s), then 🤖 OpenAI – drawn with LaTeX, with who answered, the time and the tokens; download all answers as a PDF. **🧮 Choose a calculator**: every calculator of the toolbox (maths 537, physics 268, chemistry 126, computer science 139): choose the subject, then *Browse by stage* (stage → topic → calculator) or *Search* ("compound interest", "half life"); the form is filled with the calculator's example, so **Calculate** works at once; the answer **drawn with LaTeX** – the final answer in a highlighted box, the other values as formulas (expressions, fractions, roots, matrices, chemical equations, numbers as a × 10ᵇ), numbered steps with their maths drawn, tables and all the details; the last 10 results. Worked out by the toolbox, never by the AI. **Look:** the chosen subject's formulas faintly behind the page – calculus and series (Mathematics), gravitation, electricity and Maxwell (Physics), reactions and gas laws (Chemistry), complexity, binary and logic (Computer science); mixed sets mix them |
+| **🔐 Strong password** | signed-in users | password (length, character types, no look-alikes, up to 10 at once), passphrase, PIN (weak patterns refused) and *Check a password*; strength, bits and crack time; nothing is sent to an AI; the history keeps only the kind and strength, never the password. **Look:** a cryptographic *Matrix-style* theme – green on black, a monospace font, falling code (katakana, digits, binary) behind the page and a padlock emblem |
+| **🎲 Roll dice** | signed-in users | d4 … d100 or any number of sides, 1–20 dice, faces ⚀–⚅, total, lowest and highest, the chance of the total for two dice, earlier rolls. **Look:** an *inception / probability* theme – slate and gold, folding "dream levels" (nested turning squares) with Bayes, the binomial and the bell curve, and a spinning top |
+| **🕰️ World clock** | signed-in users | clock cards for chosen cities (any city or time zone can be typed), refreshed every 30 s; convert a time between two places. **Look:** an *interstellar / time* theme – deep space, a drifting starfield with time-dilation formulas (Δt′ = Δt / √(1 − v²/c²)), a black hole emblem and orbit rings around the clock cards |
+| **🪔 अनुवाद** | signed-in users | two tabs in the Vedic look (a faint Vedic mantra behind the page, switchable): **Translate** (type or **upload a file** – Word, PDF, text, Markdown, OpenDocument, RTF, HTML; detect, translate into up to 5 languages at once, swap ⇄, quality check; **📏 What the rules found** with the word-meaning table after sandhi-viccheda; each card says who translated it – 📏 rules, 💾 saved answer or 🤖 engine; **Mark as correct**; copy and download as text, Word or PDF) and **Script converter** (detect a language, change the script, or **every script at once**: a śloka in 43 scripts – the 21 Indian languages, old Indian scripts, the scripts of other countries and romanisations – no AI). 21 Indian languages – Urdu is not offered on this page. Grammar, alphabets, practice and literature are in the chat (§2.8–2.10, §3.27). **❓ Ask, one by one**: many requests typed, pasted or uploaded (Excel: one per row) – *Translate … into Tamil and Hindi*, *What is 'thank you' in Bengali?*, *Meaning of कर्मण्येवाधिकारस्ते*, *Write … in Telugu script*, *Split the sandhi in …*, or plain text – each answered on its own card in order with its steps (clean-up, sandhi equations, word meanings, who translated), time and tokens; rules first, then IndicTrans2, then Ollama (45 s), then OpenAI; PDF of the answers |
+| **My account** | signed-in users | allowance, tokens per day (input/output), per model, **request more tokens**, profile and look, password, earlier conversations, **Answers** (every answer on every page with who answered it, latency and tokens) |
 | **Admin** | admins | usage dashboard, **approve / reject token requests**, manage accounts (allowance, suspend, admin), **Models** (defaults, allowed models, picture model, downloads), audit log, e-mail status and outbox, **Literature** (download the free texts), **Translation engines** (📏 rules first: Sanskrit data and dictionary with a set-up button, the phrase book, saved AI answers with *Clear saved answers*, approved translations; fonts for downloads, IndicTrans2 models), **Languages** (translations by language pair and engine, literature questions) |
 
-The **left panel** (🎭 persona, 📁 files, 🧠 AI model, ⚙️ settings and the account box) is the same on every page; *Clear chat* and *Download chat* are on the Chat page only.
+The **left panel** (🎭 persona, 🧠 AI model, ⚙️ settings and the account box) is the same on every page; 📁 *Your files*, *Clear chat* and *Download chat (PDF)* are on the Chat page only. **Uploading:** Chat (left panel), अनुवाद and Calculator take **any file type the document reader supports** (188 extensions: Word, PDF, Excel, PowerPoint, CSV, OpenDocument, RTF, HTML, text, e-mail, EPUB, code, pictures – read with OCR when Tesseract is installed); Strong password, Roll dice and World clock have **no upload at all** (not even an avatar picture – that is uploaded on the Chat page). **Downloads are always PDF.**
 
 ### 2.6 Choosing the AI model
 
-**Which model?** In the benchmark ([MODELS.md](MODELS.md)) every OpenAI candidate answered all 8 test
+**Which model?** In the benchmark ([Appendix B](#12-appendix-b-choosing-an-ai-model)) every OpenAI candidate answered all 8 test
 tasks correctly, so the cheapest wins: **`gpt-6-luna`** (about $0.0002 per question) is the default.
 On this computer (GTX 1650, 4 GB) the local model is **`qwen3:4b-instruct`**: about **10 s per question**
 in the app (1 s for a plain reply), because it has no hidden "thinking". The thinking edition `qwen3:4b`
@@ -315,10 +319,13 @@ thinking switched off. See [§3.22](#322-fast-local-models).
 
 ### 2.7 Downloading a chat
 
-**Web app:** sidebar → **⬇️ Download chat** → pick a format → **Prepare file** → **Download**.
-Saved conversations: **My account → History** → *⬇️ Download this conversation*.
+**Web app:** sidebar → **⬇️ Download chat (PDF)** → **Prepare PDF** → **Download** (the web app downloads PDF
+only). Saved conversations: **My account → History** → *⬇️ Download this conversation* (PDF). A QR code made
+in the chat downloads as a one-page PDF.
 **Terminal:** `/export pdf`, `/export docx`, `/export xlsx` … – the file is saved in `Output_Files/`
 (git-ignored), e.g. `Output_Files/assistant5_chat_20261221_1402.pdf`.
+
+The terminal offers every format:
 
 | Format | What you get |
 |---|---|
@@ -396,24 +403,27 @@ under the pointer (not for visitors who prefer reduced motion), and the text box
 
 **Rules first on the page.** Above the cards, **📏 What the rules found (before any AI)** lists the clean-up,
 any spelling repair and a recognised verse (with the letters that differ), and - for Sanskrit, open by default -
-the **word-meaning table after sandhi-viccheda**: each group as written, its split (वसुधैव → वसुधा + एव), every word
+the **sandhi equations** drawn with LaTeX ($\text{वसुधैव} = \text{वसुधा} + \text{एव}$, a verb with its root
+$\sqrt{\text{गम्}}$), the **word-meaning table after sandhi-viccheda**: each group as written, its split (वसुधैव → वसुधा + एव), every word
 with its stem or root (√गम्), its grammar (masculine, nominative, singular · present, 3rd person, singular) and its
 dictionary meaning, plus a word-by-word line ("Rāma | forest | to go"). Each card says who translated it:
 *📏 Worked out by rules – no AI, no tokens* (phrase book, approved translation, dictionary), *💾 Saved answer*
 or *🤖 Translated by OpenAI …*. **Mark as correct** keeps a translation: the same text and language pair is then
 answered from it, without the AI (Admin → Translation engines lists them).
 
-**Translating a file.** *📄 Upload a file* takes Word, PDF, text, Markdown, OpenDocument, RTF and HTML files (up
-to 10 MB; the first 20,000 characters, cut at a paragraph end). The text is read on the server with the
-document reader (pictures are not read), shown in a preview, translated in parallel pieces like typed text, and
-downloaded as text, Word or PDF named after the file (`letter_translated_….docx`).
+**Translating a file.** *📄 Upload a file* takes **any type the document reader supports** – Word, PDF, Excel
+(row by row), PowerPoint, CSV, OpenDocument, RTF, HTML, text and pictures (up to 25 MB; the first 20,000
+characters, cut at a paragraph end). The text is read on the server by `toolbox/page_files.py` (shared with the
+Calculator page): pictures and scanned pages are read with OCR when Tesseract is installed – otherwise a picture
+is refused with that hint, never its description translated. It is shown in a preview, translated in parallel
+pieces like typed text, and downloaded as a **PDF** named after the file (`letter_translated_….pdf`).
 
 **Urdu is not offered on this page**: it is not in the *From*, *To* or script lists, and typing it under *To* or
 pasting text that the rules (no AI) recognise as Urdu gives a short message instead of a translation, so no tokens
 are spent. The chat and the terminal (`/translate … to urdu`) still translate Urdu. Native digits and numbers in
 words are in the chat (`/numwords`).
 
-**Quality** (measured - full table in [LANGUAGES.md](LANGUAGES.md)): 6 English sentences were translated into
+**Quality** (measured - full table in [Appendix C](#13-appendix-c-languages--quality-and-coverage)): 6 English sentences were translated into
 each of the 22 Indian languages, translated back into English by a fixed judge and scored with chrF (0-100):
 
 | Engine | 🟢 good | 🟡 fair | 🔴 weak | Average chrF | Time per language |
@@ -691,15 +701,19 @@ AI_Agent_DEV/
 │                             dice.py · world_clock.py
 ├── webui/session.py          the signed-in user: preferences, page look, account box, sign-out
 ├── webui/models.py           the 🧠 AI model picker, download progress, Admin → Models tab
-├── webui/downloads.py        the "⬇️ Download chat" box (Chat page and My account → History)
+├── webui/rich_output.py      draws answers: highlighted final answer (st.latex), formulas, steps, tables
+├── webui/history.py          saves every page's answers (page_results) and shows them (My account, Admin)
+├── webui/downloads.py        the "⬇️ Download chat (PDF)" box (Chat page and My account → History)
 ├── webui/indic_fonts.py      text in the right font, direction (RTL) and language on the web page
 ├── app_pages/translate.py    the 🪔 अनुवाद page: Translate and Script converter (Vedic look, no Urdu)
 ├── share_app.py              public link (Cloudflare quick tunnel) + clean project zip
 ├── notebooks/                run_on_colab.ipynb · run_on_databricks.py
 ├── app.yaml                  Databricks Apps configuration
-├── SHARING.md                how to share the app (5 ways), e-mail and database setup
 ├── toolbox/                  reusable tools - every function returns data, never prints
 │   ├── calculator.py         quick maths + access to the maths library
+│   ├── warmup.py             loads the calculators in the background when the web app starts (WARMUP=off stops it)
+│   ├── question_solver.py    Calculator questions: split, subject, toolbox patterns + formulas from values,
+│   │                         Ollama (45 s) then OpenAI, parallel answers in order
 │   ├── calculator_forms.py   the 🧮 Calculator page's automatic forms: any calculator → fields, safe values, run
 │   ├── maths/                537 operations: primary school → PhD and AI/ML (38 topic modules)
 │   ├── physics/              268 physics calculators, primary school → PhD: constants, units, mechanics, heat,
@@ -728,7 +742,11 @@ AI_Agent_DEV/
 │   ├── quotas.py             token allowance guard, renewal requests, admin decisions
 │   ├── parallel.py           order-keeping thread / process maps
 │   ├── formatting.py         readable maths: LaTeX for the web, Unicode text for the terminal
+│   ├── math_latex.py         answers as LaTeX (own safe parser, never eval): expressions, chemistry, matrices,
+│   │                         numbers, steps, answer_parts, sandhi equations
 │   ├── role_themes.py        26 page looks (+ 20 hero looks, + the Vedic dusk look) with WCAG contrast checks
+│   ├── page_themes.py        tool-page themes (original drawings): subject formula watermarks, matrix rain,
+│   │                         dream levels + probability, starfield + time dilation; emblems; contrast-checked
 │   ├── vedic_theme.py        Vedic dawn/dusk looks, palm-leaf/lotus/mandala patterns, ॐ-in-lotus emblem, diya, mottos,
 │   │                         the mantra watermark (Gāyatrī / Śānti, contrast-checked), the toran header
 │   ├── personas.py           20 superheroes (persona, colours, fonts, motto) + 5 extra everyday roles
@@ -738,8 +756,10 @@ AI_Agent_DEV/
 │   │   └── roadmap/          math.py, physics.py, chemistry.py, cs.py, common.py - topics, resources, checkpoints
 │   ├── text_render.py        every script in downloads: HarfBuzz-shaped PDFs, resvg-drawn lines in pictures
 │   ├── translator.py         the translation engine: rules first, then pieces × targets in parallel, engines auto / ai / indictrans
+│   ├── page_files.py         uploads for अनुवाद and Calculator: any document-reader type → text (OCR for pictures)
+│   ├── anuvada/questions.py  अनुवाद "Ask, one by one": request parser, rules → IndicTrans2 → Ollama → OpenAI
 │   ├── anuvada/              rules-first translation: normalise · memory (phrase book) · sanskrit (sandhi-viccheda,
-│   │                         grammar, repair) · lexicon (Monier-Williams, word list) · pipeline · cache · files (uploads)
+│   │                         grammar, repair) · lexicon (Monier-Williams, word list) · pipeline · cache · files
 │   │                         · all_scripts (one text in 43 scripts); data/
 │   ├── indic_knowledge.py    retrieval: grammar topics, catalogue cards and passages for the local model
 │   ├── model_training.py     rishi-indic Modelfile, ollama create, GGUF import, keep-only-if-better
@@ -752,7 +772,7 @@ AI_Agent_DEV/
 │   │   ├── transliterate.py  writing text in another script (incl. Ol Chiki, Meetei Mayek, Urdu)
 │   │   ├── numbers.py        native digits, lakh/crore grouping, numbers in words
 │   │   ├── fonts.py          the Noto font for each script; bundled + downloaded fonts
-│   │   ├── report.py         translation quality (chrF, badges) and LANGUAGES.md
+│   │   ├── report.py         translation quality (chrF, badges) and the README's Appendix C
 │   │   ├── benchmark.json    the last translation benchmark (quality badges)
 │   │   └── grammar/          the grammar course (§3.28)
 │   │       ├── skeleton.py       5 levels × 12 topics with general explanations
@@ -769,12 +789,10 @@ AI_Agent_DEV/
 │   ├── model_policy.py       who may use which model, starting model, admin model settings
 │   ├── ollama_manager.py     the local Ollama server: start it, list, plan and download models (progress, resume)
 │   └── errors.py             ToolboxError
-├── tests/                    48 offline test suites + run_all.py; live/ tests use the real AI + the model benchmark
+├── tests/                    53 offline test suites + run_all.py; live/ tests use the real AI + the model benchmark
 ├── ROADMAP.md                the study roadmap: 4 subjects × 6 stages (generated from toolbox/subjects)
 ├── training/build_dataset.py  fine-tuning data (grammar, literature, sentence pairs) → training/out/ (not committed)
 ├── notebooks/train_rishi_on_colab.ipynb  QLoRA fine-tuning on Colab, GGUF export
-├── LANGUAGES.md              translation quality per language and engine, coverage (generated)
-├── MODELS.md                 the AI models: recommendations, official prices, benchmark results, local models
 ├── Input_Files/              your files for the terminal assistant (guide inside)
 ├── Output_Files/             saved QR codes, avatar gallery, chats saved with /export (git-ignored)
 ├── assets/fonts/             DejaVu Sans + Noto fonts for all Indian scripts (SIL OFL, about 5 MB)
@@ -1163,7 +1181,17 @@ Google sign-in survives refreshes (it uses Streamlit's signed cookie).
 
 `toolbox/database.py` uses SQLAlchemy Core, so the same code runs on **SQLite** (the file
 `data/assistant5.db`, with WAL mode and foreign keys) and **Postgres** (set `DATABASE_URL`, e.g. a free
-Neon database). Tables are created on first use, and older databases are upgraded automatically. **Schema 4** adds
+Neon database). Tables are created on first use, and older databases are upgraded automatically. **Schema 5** adds
+`page_results`: **every answer on every page** – Chat, अनुवाद, Calculator, Strong password, Roll dice and World
+clock – with the question, the answer, *who answered it* (`rules`, `cache`, `openai`, `ollama`, `indictrans`,
+`tool`, `command` …), the provider and model, the **latency** of the whole answer and the time spent waiting for
+the AI, and the **input, output and total tokens** (0 for answers worked out without AI). The pages save with
+`webui/history.py`; the chat's Recorder saves each answer and quick command; the tokens of the AI calls made for
+one answer – also from parallel threads – are added up by `ai_provider.capture_usage()`. Generated passwords and
+PINs are never saved (the Strong password page keeps only the kind and strength; a chat answer with a secret is
+saved as hidden). **My account → Answers** shows your answers (filter by page; totals: answers, share without AI,
+average time, tokens) and **Admin → Overview** has *Answers on every page* (per page and per answering layer).
+**Schema 4** adds
 `translation_cache` (the AI's and IndicTrans2's answers, so the same request always gives the same translation)
 and `translation_memory` (translations a visitor approved). **Schema 3**
 adds `translations` (who translated what, between which languages, with which engine, tokens and time - the
@@ -1185,6 +1213,8 @@ erDiagram
     USERS ||--o{ AUDIT_LOG : "acts"
     USERS ||--o{ TRANSLATIONS : "translates"
     USERS ||--o{ LITERATURE_QUERIES : "asks about works"
+    USERS ||--o{ PAGE_RESULTS : "gets answers"
+    CONVERSATIONS ||--o{ PAGE_RESULTS : "chat answers"
     USERS {
         int id PK
         string email UK
@@ -1301,6 +1331,9 @@ in the database, never taken from the caller.
 | IndicTrans2 | **one worker** (a lock) with batches of 32 sentences sorted by length; translation jobs from the pool queue for it | one GPU / CPU model is fastest with batches, not overlapping calls |
 | Translation benchmark | OpenAI: 6 languages at a time; the local model and IndicTrans2: one at a time | cloud calls wait on the network; one local model |
 | Every script at once | the 43 scripts are made in threads (`all_scripts.convert_all` → `map_threads`) from one shared Devanagari / ISO middle step; one failing script shows its error, the rest still appear | 43 independent conversions |
+| अनुवाद requests (Ask, one by one) | every request is a job in a thread pool (4), answers in request order; the translator still runs each request's pieces and languages in parallel; `OrderedClient` sends every AI call with `provider_order=["ollama", "openai"]` and a 45 s Ollama limit | many requests take about as long as the slowest |
+| Calculator questions | every question is a job in a thread pool (4); answers come back in question order, each as soon as it and the ones before are ready; a calculator runs with a 20 s limit; the AI is asked with `provider_order=["ollama", "openai"]` and `provider_timeouts={"ollama": 45}` (`ProviderChain.complete`), so a slow local model hands over to OpenAI | many questions take about as long as the slowest one |
+| Warm-up and answer cache | one background thread per process loads the 1,070 calculators when the app starts; the question solver keeps its last 256 toolbox answers | the first visitor does not wait; a question asked again is answered at once |
 | Calculator page | each calculation runs in a small thread pool (4) with a 30 s limit (`calculator_forms.run`) | one slow calculation cannot freeze the page |
 | Cutting free texts into passages | **processes** when the texts total 2 MB or more (the Mahabharata alone is 3.6 MB), else threads | pure computation |
 
@@ -1436,7 +1469,7 @@ Measured on this computer (GTX 1650, 4 GB) with "What is 17% of 2340?":
 | **`qwen3:4b-instruct`** (no thinking) | **1.1 s** | the non-thinking edition of the same model – the new default |
 
 Over the full 8-task benchmark, measured in the app with tools, file search and instructions
-([MODELS.md](MODELS.md)): `qwen3:4b-instruct` 9.5 s per question (7/8 – one right answer written in words),
+([Appendix B](#12-appendix-b-choosing-an-ai-model)): `qwen3:4b-instruct` 9.5 s per question (7/8 – one right answer written in words),
 `qwen3.5:4b` 17.6 s (8/8), the thinking edition `qwen3:4b` 98.2 s (8/8).
 
 ```mermaid
@@ -1819,7 +1852,7 @@ flowchart LR
     O & L & I --> T["translation into<br/>each of the 22 languages"]
     T --> J["judge (OpenAI) translates<br/>back into English"]
     J --> C["chrF vs the original<br/>+ script share<br/>+ language check (detector)"]
-    C --> B["benchmark.json → badges 🟢🟡🔴<br/>LANGUAGES.md"]
+    C --> B["benchmark.json → badges 🟢🟡🔴<br/>README Appendix C"]
     D["training/build_dataset.py<br/>grammar · literature · sentence pairs"] --> N["Colab notebook<br/>QLoRA → GGUF"] --> M["/train import<br/>rishi-indic-ft"]
     M --> K{"benchmark --model:<br/>better than the base?"}
     K -- yes --> U["keep it"]
@@ -1883,6 +1916,7 @@ which overrides `.env`. Copy `.streamlit/secrets.toml.example` to start.
 | `TRANSLATE_PARALLEL` | `6` | Translation jobs (pieces × target languages) at the same time |
 | `ANUVADA_RULES` | `on` | Rules first (phrase memory, Sanskrit analysis, dictionaries) before IndicTrans2 / the AI; `off` to compare |
 | `ANUVADA_CACHE` | `on` | Keep the AI's answers, so the same request gives the same translation; `off` to compare models |
+| `WARMUP` | `on` | `off` stops the background warm-up (`toolbox/warmup.py`) that loads the 1,070 calculators when the web app starts |
 | `VIDYUT_DATA` | `data/vidyut` | vidyut's Sanskrit data (`python -m toolbox.anuvada setup`) |
 | `ANUVADA_LEXICON_DIR` | `data/lexicon` | The built dictionaries (`lexicon.sqlite`) |
 | `TRANSLATE_ENGINE` | `auto` | `auto` (AI chain; IndicTrans2 instead of the small local model when OpenAI is not available), `ai` or `indictrans` |
@@ -1913,7 +1947,7 @@ which overrides `.env`. Copy `.streamlit/secrets.toml.example` to start.
 | `OWNER_EMAIL` | `owner@assistant5.local` | The terminal assistant's account (unlimited) |
 | `SMTP_HOST`, `SMTP_PORT` | `smtp.gmail.com`, `587` | Mail server (465 = SSL) |
 | `SMTP_USER`, `SMTP_PASSWORD` | – | Sending account; for Gmail an **App Password** |
-| `MAIL_FROM`, `MAIL_FROM_NAME` | `SMTP_USER`, `Assistant 5` | Sender shown in e-mails |
+| `MAIL_FROM`, `MAIL_FROM_NAME` | `SMTP_USER`, `विद्यावर्धिनी सखा` | Sender shown in e-mails |
 | `APP_URL` | – | The app's public address, mentioned in e-mails (`share_app.py` sets it) |
 | `MAIL_OUTBOX_DIR` | `data/outbox` | Where e-mails go while SMTP is not set up |
 | `SHOW_CODES_WITHOUT_EMAIL` | `false` | Local testing only: show codes on screen when e-mail is not set up |
@@ -1967,7 +2001,7 @@ platform.openai.com, delete the old one, and update `.env`.
 
 ```bash
 pip install -r requirements-dev.txt
-python tests/run_all.py                 # all 48 suites, about 4 minutes, no network or AI needed
+python tests/run_all.py                 # all 53 suites, about 4 minutes, no network or AI needed
 python tests/run_all.py app avatar      # only suites whose names contain these words
 ```
 
@@ -1988,11 +2022,15 @@ python tests/run_all.py app avatar      # only suites whose names contain these 
 | `test_database` | tables, users, codes, atomic usage + quota (20 threads at once), renewals, Recorder secret scrubbing, chain hooks, terminal recording |
 | `test_auth` | password hashing and rules, sign-up/confirm, OTP, reset, lockout, enumeration, Google, admins, SMTP (fake server), outbox |
 | `test_quotas` | allowance levels, the guard on a real chain (nothing spent after the stop), renewals, admin decisions, e-mails, `/tokens` |
+| `test_page_results` | schema 5 `page_results`: saving (pages, layers, refusals, long text, odd details), listing per user and page, the summary (answers, failures, average latency, tokens), the table made again for an older database; `capture_usage` (tokens, calls, AI time, provider, model, parallel threads); the chat Recorder (answer with tokens and AI time, quick command, secrets hidden, `record_page=False`, failures never raise); `webui/history.py`; every page saves its answers (अनुवाद with the stand-in AI's tokens, a rules answer with 0 tokens, every script, one script, Calculator, Roll dice, Strong password without the password, World clock); My account → Answers (table, metrics, page filter); Admin → Overview |
+| `test_page_themes` | the three tool looks pass every contrast rule and stay out of the avatar looks; drawing colours keep text 7:1 and captions / links 4.5:1 – also the Calculator watermark on **every** look of the app; tiles are valid SVG with their formulas and the same every time; emblems; fixed layer, reduced motion, Standard look draws nothing; the pages (Strong password, Roll dice, World clock, the Calculator watermark following the subject) |
 | `test_parallel` | per-request state from parallel threads, ordered results, parallel tools/OCR/files (threads and processes), health checks, Ollama limit |
 | `test_formatting` | LaTeX → web and terminal forms, the reported example, prices, code untouched, prompt rule, terminal output |
+| `test_question_solver` | splitting (numbered, Q/letters, blank lines, several "?", one per line, spreadsheet header, the 30 limit), subjects (keywords, units, formulas, bases, "compounded" is not chemistry, the visitor's choice), **30 mixed questions answered by the toolbox with the right calculator and numbers**, the SI-units note, a calculator never forced, the AI (Ollama first with a time limit and temperature 0, a time-out moves to OpenAI, tokens, no AI, allowance used up), the safety guardrail first, three AI questions at the same time and in order, the page (examples → 6 cards with LaTeX, saved with item numbers, an AI answer with tokens, Excel upload, PDF, Clear, the calculator tab) |
+| `test_rich_output` | numbers, expressions (powers, implicit products, fractions, roots, functions, log bases, factorials, \|x\|, mod, subscripts, Greek), words and code never read as formulas, chemistry (subscripts, charges, arrows), matrices and lists, text in formulas (Devanagari, the middle dot), steps (formulas drawn, prices escaped, ranges / dates / "1/2 cup" left as text), `answer_parts` (final answer choice, items, steps, tables, details), sandhi equations, **all 1,070 calculator answers split without an error**, the Calculator page draws st.latex in the answer box, the अनुवाद sandhi equations |
 | `test_role_themes` | WCAG maths, all 26 looks, CSS, the look following the role in the app, text size, standard mode |
 | `test_web_accounts` | the pages as a user: sign-up + code, OTP, reset, sign-out, My account (request, preferences, password), Admin (approve, suspend) |
-| `test_share_app` | public-link helpers with stand-in programs, the clean zip, the Colab/Databricks notebooks, `app.yaml`, `SHARING.md`, busy ports |
+| `test_share_app` | public-link helpers with stand-in programs, the clean zip, the Colab/Databricks notebooks, `app.yaml`, the sharing guide (README Appendix A), busy ports |
 | `test_model_catalog` | all 40 models, official prices, overrides, how each is called, GPU fit (4 GB / 24 GB / no GPU), recommendations, labels |
 | `test_model_calls` | reasoning_effort, the Responses translator both ways, self-repair with OpenAI's real error texts, set_model |
 | `test_ollama_manager` | a fake Ollama server: status, plan, download progress, errors, one at a time, cancel, ensure, delete |
@@ -2004,7 +2042,8 @@ python tests/run_all.py app avatar      # only suites whose names contain these 
 | `test_grammar_tools` | Sanskrit sandhi (27 textbook joins), all 24 forms of 9 noun patterns, ṇatva, 5 tense-moods of bhū/gam/likh/iṣ/labh/as, Hindi verbs in 5 tenses (irregular, vowel stems, ergative) and nouns, Tamil cases and verbs, Tamil and Telugu numbers in words |
 | `test_grammar_data` | skeleton (5 × 12), every pack valid, coverage, romanised examples, alphabet charts of all 22 languages, practice and answer checking, the Rishi tutor prompt, `/grammar` `/alphabet` `/sandhi` `/decline` `/conjugate` `/rishi`, the two chat tools, the Grammar / Alphabet / Practice tabs (incl. the Tamil forms panel), the four Dravidian packs |
 | `test_anuvada_rules` | clean-up and match keys, the phrase book (exact, near matches with the differences, no guessing), approved translations and the answer cache (schema 4), the dictionary builder with a stand-in download, short meanings, the Sanskrit splits of famous lines (satyam + eva, vasudhā + eva, karmaṇi + eva + adhikāraḥ + te, sat + gamaya, the avagraha), grammar, causatives, indeclinables, repairs (and correct text never repaired), the same analysis every time, the translator: no AI call for rule answers, the reference in the prompt, temperature 0, saved answers, rules without any AI, uploaded text / Word / PDF files (cut, refused types and sizes), every script at once (sounds, namastē in seven own scripts, Hebrew end letters, Arabic sukun, katakana doubling and visarga, hangul finals, the Thai/Lao vowel fix, a śloka in 43 scripts without failures, ITRANS input, refusals, escaping, fonts), Admin → Translation engines (status, clearing saved answers) |
-| `test_tool_pages` | `calculator_forms` (all 1,070 examples round-trip through the form, safe values: code and huge powers never run, required fields, time limit, search), the left panel on every page, the Calculator (browse, search, calculate, wrong input, all four subjects), Strong password, Roll dice and World clock pages |
+| `test_anuvada_questions` | the request parser (translate with named languages, plain text, meaning, script, sandhi, Urdu refused, "I live in Delhi"), `OrderedClient` (IndicTrans2 preferred, Ollama first with the time limit, OpenAI after a time-out), answers (phrase book without AI, AI translation with provider and tokens, meaning and sandhi from the rules, script, no AI, text already in the target language), order and `answer_text`, the page (6 example cards in order, saved with item numbers, PDF, Excel upload, Clear) |
+| `test_tool_pages` | `calculator_forms` (all 1,070 examples round-trip through the form, safe values: code and huge powers never run, required fields, time limit, search), the left panel on every page, the Calculator (browse, search, calculate, wrong input, all four subjects), Strong password, Roll dice and World clock pages; the files panel only on Chat, no upload on the tool pages, no password / dice / clock buttons on Chat, the app's name, QR code as PDF |
 | `test_translate_page` | Vedic dawn/dusk contrast, patterns, emblem, diya, mottos, the mantra watermark (Gāyatrī at dawn, Śānti at dusk, text 7:1 and captions / links 4.5:1 over it, also through the cards, faint against the page, no clicks, hidden from screen readers, switched off by the toggle), the toran and the darkening lotus shade, the Rishi (avatar, role, persona, emblem), fonts and RTL, the अनुवाद page (only Translate and Script converter, the Devanagari name, look, header, translating into two languages, cards, copy, downloads, history, dusk, swap ⇄, errors, no AI; Urdu not offered: not listed, typed or detected Urdu refused without an AI call) and the script converter (no Numbers section); rules first: a verse answered without the AI, the word-meaning table, the AI given the word analysis, *Mark as correct* and its use next time, text / Word / PDF downloads, an uploaded file translated; every script at once without any AI (the sample śloka, 43 cards in four tabs, download, one foreign script, too long refused) |
 | `test_translator` | targets, protection of private text, splitting, the prompt, JSON repair, wrong-script retry, failures that stay small, parallel jobs in order, romanisation, quality check, AI tie-breaker, local-model warnings |
 | `test_chemistry` | 245 checks of the chemistry calculators against hand-worked textbook values: element data and configurations (Cr, Cu, Pt, Fe³⁺), the formula reader (hydrates, brackets, Fe3+ vs NH4+ vs SO42-), molar masses and empirical formulas, balancing (KMnO₄ + HCl, redox in acid and base, electrons transferred), limiting reagents, oxidation numbers, school chemistry, thermochemistry and Hess's law, ICE tables, pH and titration curves, Ksp, cells and electrolysis, rate laws, VSEPR shapes and point groups, MO bond orders, crystal field, the 18-electron rule, Hückel, SMILES (aspirin, caffeine), peptides, DNA, enzyme kinetics, calibration, isotope patterns, registry rules |
@@ -2016,7 +2055,7 @@ python tests/run_all.py app avatar      # only suites whose names contain these 
 | `test_roadmap` | subject and stage aliases, the data (4 × 6 stages, groups, checkpoints, roadmap and 🌐 web resources with notes, prerequisites, AI-agent shortcut, research advice), the registry's subject field and level mapping, link checks with a stand-in network, ROADMAP.md in sync and free of personal details, `/roadmap`, the `study_roadmap` tool, the web chat |
 | `test_scripts_and_schema3` | which texts need shaping, fonts per script, the PDF font per line, right-to-left lines, resvg line pictures (regular / bold), PDFs embedding only the needed fonts with Hindi copyable, pictures drawing shaped lines, CJK without fonts, `/languages fonts`, the schema 3 upgrade of an older database, translations and literature questions (recorded, listed, statistics), preferred languages, the engine's recording, the page remembering languages, Admin → Languages |
 | `test_model_training` | the Modelfile, `ollama create` with a stand-in (success, failure, timeout, no Ollama), GGUF checks and import, the keep-only-if-better decision, the dataset (sources, both directions, duplicates, caps, stable eval split, no benchmark sentences, licences), retrieval (named languages, cards, modes) reaching the local model's request, the Colab notebook's code, `/train`, admin-only on the web |
-| `test_indictrans` | IndicTrans2 with a stand-in model: codes and directions, sentence splitting, tags and script unification, writing back into the target script, batching in order, downloads (ok, skipped, refused access), engine plans (cloud, no OpenAI, forced local, via English), offline translation without AI, badges, chrF, LANGUAGES.md in sync, `/engines`, `--offline`, Admin → Translation engines, the engine switch |
+| `test_indictrans` | IndicTrans2 with a stand-in model: codes and directions, sentence splitting, tags and script unification, writing back into the target script, batching in order, downloads (ok, skipped, refused access), engine plans (cloud, no OpenAI, forced local, via English), offline translation without AI, badges, chrF, the README's Appendix C in sync, `/engines`, `--offline`, Admin → Translation engines, the engine switch |
 | `test_literature` | the catalogue (every card valid, merged duplicates, both Mrityunjay books, nothing invented on unverified cards), finding works in any script, copyright (life + 60), cutting texts into passages with citations, downloads with a stand-in network, search, own copies, quiz, the grounded Rishi request, the catalogue document on demand (LITERATURE.md removed), `/books` `/book` `/ask-book`, the two chat tools, no Literature tab on the अनुवाद page, Admin → Literature |
 | `test_terminal_translate` | `/detect`, `/translit`, `/numwords`, `/languages`, reading `/translate`, the chat loop, `--translate` (one-off and mode), the four chat tools and their tool group, `/translate` in the web chat |
 | `test_transliteration` | Brahmic round trips, Gurmukhi spelling, ISO/IAST/ITRANS/HK/simple Latin, Ol Chiki, Meetei Mayek, Urdu and Sindhi spelling and back, approximate flags, errors |
@@ -2024,7 +2063,7 @@ python tests/run_all.py app avatar      # only suites whose names contain these 
 
 Live tests (`tests/live/`, they use your real key / Ollama): `live_web_app.py` (the whole web app),
 `live_model_switch.py` (every way of calling OpenAI models), `live_ollama_download.py` (a real download with
-cancel and resume) and `live_model_benchmark.py` (the benchmark behind [MODELS.md](MODELS.md)).
+cancel and resume) and `live_model_benchmark.py` (the benchmark behind [Appendix B](#12-appendix-b-choosing-an-ai-model)).
 
 Tests never use real documents: `tests/sample_files.py` builds a fictional payslip in a temporary folder.
 Every suite gets its own throwaway database (`run_all.py` sets `DATABASE_URL`), so tests never touch
@@ -2057,7 +2096,7 @@ Others on the same Wi-Fi open `http://<your-computer's-IP>:8501`; the server pri
 
 ### 7.3 A public link, the cloud, Colab and Databricks
 
-All of this is explained step by step in **[SHARING.md](SHARING.md)**:
+All of this is explained step by step in **[Appendix A](#11-appendix-a-sharing-the-app-step-by-step)**:
 
 | Way | Command / file |
 |---|---|
@@ -2093,7 +2132,7 @@ the internet. Ollama can run on the same machine for a free local fallback.
 
 The Sign-in page shows **Sign in with Google** when an `[auth]` section is in the secrets (an OAuth
 client from the Google Cloud console with `https://<your-app>/oauth2callback` as redirect URI – see
-`.streamlit/secrets.toml.example` and [SHARING.md](SHARING.md)). It needs `Authlib` (in
+`.streamlit/secrets.toml.example` and [Appendix A](#11-appendix-a-sharing-the-app-step-by-step)). It needs `Authlib` (in
 `requirements.txt`) and a fixed address, so it does not work on random `share_app.py` links.
 
 ---
@@ -2188,6 +2227,364 @@ client from the Google Cloud console with `https://<your-app>/oauth2callback` as
 | 11 | **languages** | Phase 1: 22 Indian + 29 world and neighbouring languages, automatic detection, script conversion (incl. Ol Chiki, Meetei Mayek, Urdu), native digits and numbers in words, bundled Noto fonts. Phase 2: the translation engine (parallel pieces and targets, private text protected, right-script checks, quality check), `/translate`, `/detect`, `/translit`, `/numwords`, `--translate`, four chat tools. Phase 3: the Vedic dawn/dusk looks, the Rishi avatar and role, the 🪔 Anuvāda page (translate, script converter). Phase 4: the grammar course (5 levels × 60 topics), Hindi and Sanskrit packs, packs for the other 13 Indo-Aryan languages, Tamil, Telugu, Kannada and Malayalam packs, Bodo, Manipuri and Santali packs (all 22 languages covered), exact Sanskrit, Hindi and Tamil tools, alphabets of all 22 languages, practice, the Rishi tutor. Phase 5: the literature catalogue (about 210 cards, nothing invented, copyright by code), free public-domain texts with citations, `/books` `/book` `/ask-book`, two chat tools, the 📚 Literature tab, Admin → Literature, LITERATURE.md. Phase 6: engines auto / ai / indictrans (optional offline IndicTrans2 with script unification and batching), the translation benchmark (chrF by back-translation, script and language checks, badges, LANGUAGES.md), Admin → Translation engines. Phase 7: `rishi-indic` (Modelfile), retrieval of grammar / literature for the local model, the fine-tuning dataset and Colab notebook, GGUF import, keep-only-if-better, `/train`. Phase 8: every script in PDF and picture downloads (HarfBuzz, resvg), `/languages fonts`, database schema 3 (translations, literature questions, preferred languages), Admin → Languages |
 | 12 | **study roadmap** *(in progress)* | Phase 1: math, physics, chemistry and computer science × 6 stages (primary school to PhD) from the study roadmap plus 🌐 free resources from the open internet, live link checks, prerequisites, the AI-agent shortcut, research advice, ROADMAP.md, `/roadmap`, the `study_roadmap` chat tool, a `subject` field in the shared calculator registry. Phase 2: the maths update - 41 new operations (537 in all) following the roadmap's topic groups from primary school to PhD, coverage by stage. Phase 3: 196 physics calculators for stages 1-4 (primary school to the university core) with CODATA 2022 constants, unit conversion and dimensional analysis. Phase 4: master's and PhD physics (72 more, 268 in all), including a quantum-circuit simulator, ΛCDM distances and an Ising Monte Carlo on several processes. Phase 5: 86 chemistry calculators for stages 1-4 - the periodic table, a formula and SMILES reader, an equation balancer (also redox in acid or base), thermochemistry, equilibrium, pH, electrochemistry, VSEPR, MO and crystal-field theory, biochemistry and analytical chemistry. Phase 6: master's and PhD chemistry (40 more, 126 in all) - term symbols, Wade's rules, Eyring and Marcus theory, STO-3G Hartree-Fock for H₂ and HeH⁺, Lennard-Jones molecular dynamics, pharmacokinetics, battery capacity and 13 PhD research demos - plus the chemistry safety guardrail, which refuses requests to make or use weapons or drugs, or to hurt someone, before any AI model is called. Phase 7: 90 computer-science calculators for stages 1-4 - from a floor robot and a safe spreadsheet-formula reader to IEEE 754, Karnaugh maps, a Thompson-NFA regex engine, SQL in a read-only sandbox, AVL trees, max flow, CPU scheduling, paging, caches, pipeline hazards, TCP congestion control, normal forms, A* and alpha-beta - every one tracing its working, and none running user input as code. Phase 8: master's and PhD computer science (49 more, 139 in all) - Hindley-Milner type inference, the lambda calculus, BPE and transformer sizing, Q-learning, MESI, quorums and consistent hashing, differential privacy and secret sharing, PageRank, ray tracing, sequence alignment, and 19 PhD demos from Chinchilla scaling laws and pass@k to prompt-injection screening, zero-knowledge proofs and homomorphic encryption; every group of all six computer-science stages now has calculators. Next: the 🎓 Study page |
 | 13 | **tool pages & अनुवाद** | Phase A: the 🧮 Calculator page (all four subjects, automatic forms, no AI), 🔐 Strong password, 🎲 Roll dice and 🕰️ World clock pages, the left panel on every page, `toolbox/calculator_forms.py`, `test_tool_pages`. Phase B: the 🪔 अनुवाद page (its name in Devanagari only) keeps only Translate and Script converter (grammar, alphabets, practice and literature stay in the chat), Urdu is not offered there (typed or detected Urdu is refused without an AI call), the Numbers section is gone, LITERATURE.md removed (the catalogue document is made on demand), LANGUAGES.md lists the page's 21 languages. Phase C: the rules-first translator `toolbox/anuvada/` (clean-up, phrase book with near matches, approved translations, Sanskrit sandhi-viccheda with vidyut + Monier-Williams, grammar and meanings, repair of unreadable groups, dictionaries, the AI given the rules' reference at temperature 0, answers kept for repeatable results), database schema 4, `python -m toolbox.anuvada setup`, rules without any AI, `test_anuvada_rules`. Phase D: the Translate tab shows 📏 *What the rules found* with the word-meaning table after sandhi-viccheda and says who translated each card, *Mark as correct* (approved translations), file upload (Word, PDF, text, Markdown, OpenDocument, RTF, HTML) with downloads as text, Word or PDF, Admin → Translation engines: rules status, set-up, saved answers, approved translations. Phase E: the Script converter writes a text in every script at once (43: the 21 Indian languages, 7 old Indian scripts, 17 scripts of other countries, 5 romanisations) in parallel, `toolbox/anuvada/all_scripts.py`, the same scripts in the single-script list, *Try a śloka*, a text download. Phase F: the Vedic mantra watermark (Gāyatrī mantra at dawn, Śānti mantra at dusk, contrast-checked, ॐ Mantra watermark switch, named with its meaning at the bottom), a toran garland and lotus shade in the header, saffron tabs, cards that lift, a focus ring |
+| 14 | **विद्यावर्धिनी सखा: questions, LaTeX, history, themes** | Phase H: the app is renamed **विद्यावर्धिनी सखा** (one constant, `toolbox.APP_NAME`; the AI is told its name), the Chat page loses the password / dice / clock buttons (typed requests still work), the 📁 files panel and the avatar picture upload only on the Chat page (no upload on the tool pages), uploads on अनुवाद (and soon Calculator) take any document-reader type with OCR for pictures (`toolbox/page_files.py`), every web download is a PDF (chat, saved conversations, translations, every-script cards, QR codes). Phase I: database schema 5 `page_results` – every answer on every page with who answered it, latency, AI time and input / output / total tokens (`webui/history.py`, `ai_provider.capture_usage`, the chat Recorder), My account → Answers, Admin → *Answers on every page*, `test_page_results`. Phase J: answers drawn with LaTeX – `toolbox/math_latex.py` (own safe parser: expressions, chemistry, matrices, numbers, steps; every formula of the 1,070 calculator examples checked with KaTeX) and `webui/rich_output.py` (highlighted final answer, formulas, numbered steps, tables) on the Calculator page; अनुवाद shows the sandhi equations and escapes notes, warnings and back-translations (stray `$` or `*` no longer garble them), `test_rich_output`. Phase K: the Calculator answers questions – `toolbox/question_solver.py` (splitting, automatic and mixed subjects, toolbox patterns for equations, calculus, statistics, percentages, interest, units, matrices, chemistry, number bases and formulas from the values in the question; Ollama for 45 s, then OpenAI; all questions in parallel, answers in order), the *❓ Ask questions* tab with uploads of any type and a PDF of the answers, `ProviderChain.complete(provider_order, provider_timeouts)`, `test_question_solver`. Phase L: अनुवाद *❓ Ask, one by one* – `toolbox/anuvada/questions.py` (request parser; rules → IndicTrans2 → Ollama 45 s → OpenAI through `OrderedClient`; meanings and sandhi from the Sanskrit analysis without AI; the rules settle the source language of known phrases so no AI call is needed to detect it; all requests in parallel, answers in order with steps), uploads of any type, PDF, `test_anuvada_questions`. Phase M: themed pages – `toolbox/page_themes.py` (original drawings, all contrast-checked, animations stop for reduced motion): the Calculator's subject formula watermark (mixed for mixed sets), Strong password in a cryptographic Matrix-style look with falling code and a padlock, Roll dice in an inception / probability look with dream levels and a spinning top, World clock in an interstellar / time look with a starfield, a black hole and orbit rings; `session.apply_tool_theme`, `test_page_themes`. Phase N: speed – the toolbox-answer cache (a question asked again is answered at once) and a background warm-up of the 1,070 calculators when the app starts (`toolbox/warmup.py`, `WARMUP`); SHARING.md, MODELS.md and LANGUAGES.md folded into this README as Appendices A–C (the language report is now written into Appendix C), README, final tests, secrets scan, push |
 
 Every earlier feature lives on in `assistant_5.py`: `--ask` (hello_ai), `memory off` (assistant),
 memory (assistant_2), roles (assistant_3) and all tools and commands (assistant_4).
+
+---
+
+## 11. Appendix A: Sharing the app (step by step)
+
+There are five ways to let other people use the web app. Pick one:
+
+| Way | Link | Runs on | Good for |
+|---|---|---|---|
+| [1. Quick public link](#1-quick-public-link-share_apppy) | random, changes each time | your computer | showing it to someone today |
+| [2. Streamlit Community Cloud + Neon](#2-permanent-streamlit-community-cloud--neon-postgres) | fixed, e.g. `assistant5.streamlit.app` | Streamlit's servers (free) | a permanent app for many people |
+| [3. Google Colab](#3-google-colab) | random | a free Google machine | running it without installing anything |
+| [4. Databricks notebook](#4-databricks-notebook) | workspace link (+ optional public link) | your Databricks cluster | teams that use Databricks |
+| [5. Databricks Apps](#5-databricks-apps) | fixed workspace app link | Databricks | a managed app inside Databricks |
+
+In every case visitors **sign in with their own account**, and every account has a **token allowance**
+(default 100,000 tokens). When it runs out they ask for more under *My account*, and an admin approves it.
+That protects your OpenAI credit.
+
+---
+
+### Before you share (checklist)
+
+1. **`ADMIN_EMAILS`** – your e-mail, so your account becomes an admin when you sign in.
+2. **`AUTH_SECRET`** – long random text (`python -c "import secrets; print(secrets.token_urlsafe(48))"`).
+3. **E-mail** (see [Setting up e-mail](#setting-up-e-mail-gmail)) – otherwise sign-in codes are only saved in
+   `data/outbox` on the server and your visitors cannot receive them.
+4. **`DEFAULT_TOKEN_QUOTA`** – tokens for each new account (default 100000).
+5. On <https://platform.openai.com> set a **monthly budget** for the key as a second safety net.
+6. Never share `.env` or `.streamlit/secrets.toml` – they hold your keys. (`git` ignores them, and
+   `python share_app.py --zip` leaves them out.)
+
+---
+
+### 1. Quick public link (`share_app.py`)
+
+Your computer runs the app; Cloudflare gives it a public `https://….trycloudflare.com` address.
+
+```powershell
+.venv\Scripts\python share_app.py --download     # first time: also downloads cloudflared
+.venv\Scripts\python share_app.py                # later
+```
+
+It prints the link – send it to people. It works while the window stays open; **Ctrl+C** stops it.
+The link changes every time. Google sign-in does not work on these random links (password and e-mail-code
+sign-in do). If the app is already running: `python share_app.py --no-app`.
+
+You can also install cloudflared yourself: `winget install --id Cloudflare.cloudflared` (Windows),
+`brew install cloudflared` (macOS).
+
+---
+
+### 2. Permanent: Streamlit Community Cloud + Neon Postgres
+
+Streamlit Community Cloud runs the app for free, but its disk is wiped on every restart. A free **Neon**
+Postgres database keeps accounts, conversations and token usage safe.
+
+**a) Create the database (Neon)**
+1. Sign up at <https://neon.tech> → *New project* (pick a region near your users).
+2. *Connection details* → copy the connection string, e.g.
+   `postgresql://user:password@ep-xyz.eu-central-1.aws.neon.tech/neondb?sslmode=require`.
+   The app creates its tables on first start.
+
+**b) Put the project on GitHub**
+```powershell
+git init
+git add .
+git commit -m "Assistant 5"
+git remote add origin https://github.com/<you>/assistant5.git
+git push -u origin main
+```
+`.gitignore` keeps `.env`, `.streamlit/secrets.toml`, `data/`, `.venv/` and `Archive/` out of the repository.
+
+**c) Deploy**
+1. <https://share.streamlit.io> → *Create app* → your repository, branch `main`, main file `app.py`.
+2. *Advanced settings* → Python **3.12** → paste your secrets (TOML), for example:
+   ```toml
+   OPENAI_API_KEY = "sk-..."
+   DATABASE_URL = "postgresql://user:password@ep-xyz.neon.tech/neondb?sslmode=require"
+   AUTH_SECRET = "a-long-random-value"
+   ADMIN_EMAILS = "you@example.com"
+   SMTP_USER = "yourname@gmail.com"
+   SMTP_PASSWORD = "abcd efgh ijkl mnop"
+   APP_URL = "https://assistant5.streamlit.app"
+   ```
+   (all names are explained in `.streamlit/secrets.toml.example`)
+3. *Deploy*. `packages.txt` installs Tesseract, so text in pictures can be read.
+
+**Optional – Sign in with Google:** create an OAuth client (type *Web application*) at
+<https://console.cloud.google.com/apis/credentials>, add `https://<your-app>.streamlit.app/oauth2callback` as an
+authorised redirect URI, and add to the secrets:
+```toml
+[auth]
+redirect_uri = "https://<your-app>.streamlit.app/oauth2callback"
+cookie_secret = "another-long-random-value"
+client_id = "xxxx.apps.googleusercontent.com"
+client_secret = "xxxx"
+server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+```
+
+---
+
+### 3. Google Colab
+
+1. On your computer: `python share_app.py --zip` → makes `assistant5_project.zip` (no keys, no personal files,
+   no database) next to the project folder. Or push the project to GitHub.
+2. Open <https://colab.research.google.com> → *Upload* → `notebooks/run_on_colab.ipynb`.
+3. Add your keys as Colab **Secrets** (🔑 icon): `OPENAI_API_KEY`, and ideally `ADMIN_EMAILS`, `DATABASE_URL`,
+   `SMTP_USER`, `SMTP_PASSWORD`. Switch on *Notebook access*.
+4. Run the cells in order. Step 4 prints the public link.
+
+Colab stops idle runtimes; then the link stops too. Without `DATABASE_URL` the data is lost when that happens.
+
+---
+
+### 4. Databricks notebook
+
+1. Put the project in the workspace (*Workspace → Create → Git folder*, or import and unzip the zip).
+2. Store keys in a secret scope named `assistant5` (key names as in the notebook).
+3. Open `notebooks/run_on_databricks.py` on a **classic all-purpose cluster** (not serverless) and run it.
+   Step 4 shows a workspace link (driver proxy – workspace users only); step 5 adds an optional public link.
+
+---
+
+### 5. Databricks Apps
+
+`app.yaml` in the project folder is ready for Databricks Apps:
+1. *Compute → Apps → Create app → Custom*, source = the project folder.
+2. Add app resources of type **Secret** with the keys `openai-api-key`, `database-url`, `auth-secret`
+   (or delete the matching lines in `app.yaml`), and set `ADMIN_EMAILS` in `app.yaml`.
+3. Deploy. Databricks installs `requirements.txt` and starts Streamlit on the right port.
+Tesseract is not available there, so text in pictures is not read. Use `DATABASE_URL` (Neon or Databricks
+Lakebase Postgres), because the app's disk is temporary.
+
+---
+
+### Setting up e-mail (Gmail)
+
+Sign-up codes, one-time sign-in codes, password resets and token notifications are e-mailed.
+1. Google Account → *Security* → turn on **2-Step Verification**.
+2. Google Account → *Security* → **App passwords** → create one (e.g. "Assistant 5") → copy the 16 letters.
+3. Set `SMTP_USER` = your Gmail address and `SMTP_PASSWORD` = those 16 letters (in `.env`, the secrets, or Colab
+   / Databricks secrets). Your normal Gmail password does **not** work here.
+4. Admin page → *E-mail* → *Send me a test e-mail*.
+
+Until e-mail is set up, codes are saved in `data/outbox` (visible on the Admin page). For testing on your own
+computer only, `SHOW_CODES_WITHOUT_EMAIL=true` shows codes on screen.
+
+---
+
+### Letting someone run it on their own computer
+
+Send them the zip from `python share_app.py --zip`. They:
+```powershell
+cd assistant5
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+# create a file named .env with at least:  OPENAI_API_KEY=sk-...  and  ADMIN_EMAILS=their@email.com
+.venv\Scripts\streamlit run app.py          # the web app
+.venv\Scripts\python assistant_5.py         # or the terminal assistant
+```
+They use their own OpenAI key and their own local database.
+
+---
+
+## 12. Appendix B: Choosing an AI model
+
+Assistant 5 can use 20 OpenAI models (in the cloud) and 20 Ollama models (on your own computer).
+This page says which ones to use and why. The recommendations come from a benchmark run on 21 Dec 2026.
+
+### The short answer
+
+| Use | Recommended model | Why |
+|---|---|---|
+| **Everyday use (cloud)** | **`gpt-6-luna`** | Answered all 8 test tasks correctly at the lowest cost: about **$0.0002 per question** |
+| Cloud, no special handling | `gpt-4o-mini` | Also 8/8, about 40% more expensive |
+| **On your computer (4 GB GPU)** | **`qwen3:4b-instruct`** | Free and private; about **10 s per question**, 7/8 (the 8th answer was right but written in words) |
+| On your computer, most accurate | `qwen3.5:4b` | 8/8; about 18 s per question; also reads pictures |
+| **Describing pictures** | **`qwen3.5:4b`** | Read the total from a test invoice correctly in 47 s |
+| Text in scanned pictures | `glm-ocr` | Also correct, but slower here (119 s) |
+| **Avoid on small GPUs** | `qwen3:4b` (thinking edition) | Correct, but about **98 s per question**: it writes ~1,100 hidden "thinking" words before each answer |
+
+Choose a model in the web app's sidebar (**🧠 AI model**), on the Admin page (**Models**: defaults for
+everyone), or in the terminal with `/model` (see section 2.6).
+
+### How the models were tested
+
+Every model answered the same 8 tasks **through the real assistant**: the same tool selection, file
+search and tool loop as in normal use. A task passed only if the answer contained the right result
+*and* the right tool was used (or none, where none is needed).
+
+| # | Task | Passed if |
+|---|---|---|
+| 1 | What is 17% of 2,340? | calculator used, answer 397.8 |
+| 2 | What time is it in Tokyo right now? | time tool used, a time given |
+| 3 | What is the net pay in my payslip? (a fictional sample payslip) | answer 50,000, taken from the file |
+| 4 | 5,000 at 8% a year for 3 years, compounded quarterly | 6,341.21 |
+| 5 | Make me a 16-character alphanumeric password | password tool used, a 16-character password given |
+| 6 | Solve x² − 5x + 6 = 0 | both roots, 2 and 3 |
+| 7 | Explain photosynthesis in two short sentences | a correct explanation (no tool needed) |
+| 8 | Return JSON with the city and country for Paris | valid JSON with "France" (used when the assistant learns new tools) |
+
+Prices are OpenAI's official Standard prices (checked 21 Dec 2026). Local models cost nothing to run.
+
+### Cloud models (OpenAI)
+
+| Model | Score | Total tokens (in / out) | Cost for 8 questions | Avg. time |
+|---|---|---|---|---|
+| **gpt-6-luna** | **8/8** | 12,869 / 349 | **$0.0015** | 3.2 s |
+| gpt-4o-mini | 8/8 | 12,088 / 450 | $0.0021 | 2.5 s |
+| gpt-5.4-nano | 8/8 | 14,956 / 537 | $0.0037 | 2.1 s |
+| gpt-5.4-mini | 8/8 | 12,200 / 377 | $0.0109 | 2.1 s |
+| gpt-6.1-terra | 8/8 | 12,815 / 315 | $0.0144 | 2.7 s |
+
+Every candidate got everything right, so **cost decides**. `gpt-6-luna` costs about a tenth as much as
+`gpt-6.1-terra` for the same results. The expensive models (gpt-5.1 and up, Sol, Astra, Codex, Pro) were
+not benchmarked. At 10–200 times Luna's price they bring no benefit for these everyday tasks, so only
+admins can choose them unless an admin allows them for everyone.
+
+**All 20 models work with the assistant's tools.** OpenAI's newer models need special handling, which
+the app does automatically (README §3.20):
+- Luna, Terra and gpt-5.6-sol need `reasoning_effort="none"` with tools.
+- gpt-6.2-sol, both Astra models, Codex and Pro only accept tools through OpenAI's newer Responses API.
+
+### Local models (Ollama) on a GTX 1650 with 4 GB
+
+| Model | Score | Output words generated | Avg. time per question |
+|---|---|---|---|
+| **qwen3:4b-instruct** | 7/8 ¹ | 530 | **9.5 s** |
+| qwen3.5:4b (thinking off) | **8/8** | 709 | 17.6 s |
+| qwen3:4b (thinking edition) | 8/8 | 8,841 | 98.2 s |
+
+¹ The payslip answer was correct ("Rupees Fifty Thousand Only") but in words; the test expects the digits.
+
+**What made local models slow, and what fixed it**
+
+| Situation | One simple question |
+|---|---|
+| Model running on the **CPU** after Ollama updated itself while an old server kept running | 176–280 s (one question timed out) |
+| Thinking edition on the GPU | 23–27 s |
+| `qwen3.5:4b` with thinking on | 151 s |
+| `qwen3.5:4b` with thinking **off** | 2.4 s |
+| **`qwen3:4b-instruct`** | **1.1 s** |
+
+A full question in the app takes longer (about 6–20 s with `qwen3:4b-instruct`), because the assistant
+sends its instructions and tools and usually runs a tool before answering.
+
+The app now does the following automatically:
+- **turns thinking off** where a model allows it;
+- **warns** when a model runs on the CPU although there is a GPU, with **Restart Ollama** / `/model restart`;
+- **keeps the chosen model loaded** for 30 minutes.
+
+For the best speed, Ollama is set to use flash attention, an 8-bit conversation cache and an 8,192-token
+context. These are Windows user environment variables; see the README configuration table.
+
+**Too big for a 4 GB GPU** (they run mostly on the CPU and are very slow): `gemma4`, `mistral`, `llama3.1`,
+`qwen2.5:7b`, `deepseek-r1:7b`. **Need more memory than 16 GB:** `gpt-oss:20b`, `qwen3-coder:30b`.
+**Cannot use the assistant's tools:** `gemma3`, `gemma2`, `llama3`, `phi3`, `llava`.
+**Not chat models** (they turn text into numbers for search): `nomic-embed-text`, `mxbai-embed-large`, `bge-m3`.
+On a bigger GPU the same lists apply, except that larger models then fit. The pickers show this for your
+own computer.
+
+### Pictures
+
+| Model | Read "INVOICE TOTAL 1890" from a picture | Time |
+|---|---|---|
+| **qwen3.5:4b** | ✓ "1890" | 47 s |
+| glm-ocr | ✓ "LAKEVIEW BAKERY / INVOICE TOTAL 1890" | 119 s |
+
+### Run the benchmark yourself
+
+```powershell
+.venv\Scripts\python tests\live\live_model_benchmark.py openai              # about 3 US cents
+.venv\Scripts\python tests\live\live_model_benchmark.py ollama              # installed local models
+.venv\Scripts\python tests\live\live_model_benchmark.py pictures            # local picture models
+.venv\Scripts\python tests\live\live_model_benchmark.py openai gpt-6-luna   # one model
+```
+
+Results are saved to `Output_Files/model_benchmark.json`. That file is kept out of git because it
+records your computer's details.
+
+---
+
+## 13. Appendix C: Languages – quality and coverage
+
+<!-- languages-report:start -->
+<!-- Generated by toolbox.languages.report.languages_markdown() from the language registry, the grammar packs, the literature catalogue and toolbox/languages/benchmark.json. -->
+
+What the assistant can do in each of the 21 Indian languages of the अनुवाद page, and how well each translation engine translates into it (Urdu is not offered on that page and is left out here; the chat still translates it). See also [README §2.8](#28-translating) and [Appendix B](#12-appendix-b-choosing-an-ai-model).
+
+### Translation quality
+
+Measured on 2026-12-22: 6 English sentences translated into each language, translated back into English by the judge (OpenAI gpt-6-luna) and scored with **chrF** (0-100) against the original. Badges: 🟢 good ≥ 55, 🟡 fair ≥ 40, 🔴 weak. *Script* is the share of letters written in the language's own script; *⚠ other language* means the language detector found the answer was written in another language (for example Hindi instead of Bodo) - such answers are always weak, whatever their score.
+
+Engines: **OpenAI** = `gpt-6-luna`; **Local (Ollama)** = `qwen3:4b-instruct`.
+
+| Language | OpenAI | Local (Ollama) |
+|---|---|---|
+| অসমীয়া · Assamese | 🟢 86.3 · script 100% | 🔴 36.2 · script 100% |
+| বাংলা · Bengali | 🟢 90.1 · script 100% | 🟢 69.5 · script 100% |
+| बड़ो · Bodo | 🟢 56.0 · script 100% | 🔴 55.9 · script 100% · ⚠ other language |
+| डोगरी · Dogri | 🟢 84.4 · script 100% | 🔴 60.2 · script 100% · ⚠ other language |
+| ગુજરાતી · Gujarati | 🟢 91.8 · script 100% | 🟡 49.0 · script 100% |
+| हिन्दी · Hindi | 🟢 83.3 · script 100% | 🟢 68.5 · script 100% |
+| ಕನ್ನಡ · Kannada | 🟢 85.6 · script 100% | 🟡 47.3 · script 100% |
+| کٲشُر · Kashmiri | 🟢 75.7 · script 100% | ⚠ ToolboxError: Request timed out. |
+| कोंकणी · Konkani | 🟢 78.5 · script 100% | 🔴 50.5 · script 100% · ⚠ other language |
+| मैथिली · Maithili | 🟢 86.3 · script 100% | 🔴 62.6 · script 100% · ⚠ other language |
+| മലയാളം · Malayalam | 🟢 88.0 · script 100% | 🔴 39.9 · script 100% |
+| ꯃꯤꯇꯩꯂꯣꯟ · Manipuri (Meitei) | 🟡 48.0 · script 100% | ⚠ ToolboxError: Request timed out. |
+| मराठी · Marathi | 🟢 91.0 · script 100% | 🟢 55.6 · script 100% |
+| नेपाली · Nepali | 🟢 89.3 · script 100% | 🟡 51.0 · script 100% |
+| ଓଡ଼ିଆ · Odia | 🟢 85.4 · script 100% | 🔴 31.0 · script 100% |
+| ਪੰਜਾਬੀ · Punjabi | 🟢 87.0 · script 100% | 🟢 63.4 · script 100% |
+| संस्कृतम् · Sanskrit | 🟢 88.5 · script 100% | 🔴 81.6 · script 100% · ⚠ other language |
+| ᱥᱟᱱᱛᱟᱲᱤ · Santali | 🟢 58.1 · script 100% | ⚠ ToolboxError: Request timed out. |
+| سنڌي · Sindhi | 🟢 86.4 · script 100% | ⚠ ToolboxError: Request timed out. |
+| தமிழ் · Tamil | 🟢 89.0 · script 100% | 🟡 48.1 · script 100% |
+| తెలుగు · Telugu | 🟢 85.8 · script 100% | ⚠ ToolboxError: Request timed out. |
+| **Average** | 81.6 | 54.4 |
+
+Back-translation scores show how much meaning survives the round trip; they do not replace a native speaker's review. Short sentences and a single judge make small differences (± 3 points) meaningless.
+
+#### IndicTrans2 (offline)
+
+AI4Bharat's IndicTrans2 (MIT licence) is optional: `pip install -r requirements-indictrans.txt`, accept the model terms on huggingface.co (the models are gated), set `HF_TOKEN`, then `/engines download` (or Admin → Translation engines). In *Auto* mode it replaces the small local model when OpenAI is not available.
+
+*Not in the table above: its models were not downloaded when the benchmark ran.*
+
+### Coverage by language
+
+| Language | Scripts | Family | Grammar topics | Examples | Review | Literature (verified) | Numbers in words |
+|---|---|---|---|---|---|---|---|
+| অসমীয়া · Assamese | assamese | Indo-Aryan | 14 / 60 | 16 | standard | 10 (10) | – |
+| বাংলা · Bengali | bengali | Indo-Aryan | 43 / 60 | 62 | standard | 10 (10) | – |
+| बड़ो · Bodo | devanagari, latin | Tibeto-Burman | 9 / 60 | 6 | needs review | 10 (2) | – |
+| डोगरी · Dogri | devanagari | Indo-Aryan | 5 / 60 | 1 | needs review | 10 (6) | – |
+| ગુજરાતી · Gujarati | gujarati | Indo-Aryan | 23 / 60 | 26 | standard | 9 (9) | – |
+| हिन्दी · Hindi | devanagari | Indo-Aryan | 60 / 60 | 134 | standard | 10 (10) | ✓ |
+| ಕನ್ನಡ · Kannada | kannada | Dravidian | 17 / 60 | 16 | standard | 10 (10) | – |
+| کٲشُر · Kashmiri | perso_arabic, devanagari | Indo-Aryan (Dardic) | 5 / 60 | 1 | needs review | 10 (5) | – |
+| कोंकणी · Konkani | devanagari, latin, kannada | Indo-Aryan | 8 / 60 | 4 | needs review | 10 (3) | – |
+| मैथिली · Maithili | devanagari, tirhuta | Indo-Aryan | 7 / 60 | 3 | needs review | 10 (7) | – |
+| മലയാളം · Malayalam | malayalam | Dravidian | 16 / 60 | 18 | standard | 10 (10) | – |
+| ꯃꯤꯇꯩꯂꯣꯟ · Manipuri (Meitei) | meetei_mayek, bengali | Tibeto-Burman | 11 / 60 | 9 | needs review | 10 (6) | – |
+| मराठी · Marathi | devanagari | Indo-Aryan | 32 / 60 | 38 | standard | 10 (10) | – |
+| नेपाली · Nepali | devanagari | Indo-Aryan | 15 / 60 | 14 | standard | 10 (10) | – |
+| ଓଡ଼ିଆ · Odia | odia | Indo-Aryan | 15 / 60 | 12 | standard | 10 (10) | – |
+| ਪੰਜਾਬੀ · Punjabi | gurmukhi, perso_arabic | Indo-Aryan | 23 / 60 | 24 | standard | 10 (10) | – |
+| संस्कृतम् · Sanskrit | devanagari, latin | Indo-Aryan (classical) | 60 / 60 | 90 | standard | 10 (10) | – |
+| ᱥᱟᱱᱛᱟᱲᱤ · Santali | ol_chiki, devanagari, latin | Austroasiatic | 10 / 60 | 9 | needs review | 9 (4) | – |
+| سنڌي · Sindhi | perso_arabic, devanagari | Indo-Aryan | 6 / 60 | 3 | needs review | 10 (8) | – |
+| தமிழ் · Tamil | tamil | Dravidian | 25 / 60 | 37 | standard | 9 (9) | ✓ |
+| తెలుగు · Telugu | telugu | Dravidian | 18 / 60 | 21 | standard | 10 (10) | ✓ |
+
+*Needs review* marks languages with few published references: their grammar packs are kept small and every page says that a native speaker should check them.
+<!-- languages-report:end -->

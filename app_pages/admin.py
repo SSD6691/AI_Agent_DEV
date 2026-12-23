@@ -31,9 +31,9 @@ here, by another admin. This file is run by st.navigation (app.py) as a page scr
 
 import streamlit as st
 
-from toolbox import ToolboxError, auth, database, indictrans, mailer, quotas
+from toolbox import APP_NAME, ToolboxError, auth, database, indictrans, mailer, quotas
 from toolbox.literature import texts as literature_texts
-from webui import models as model_ui, session
+from webui import history, models as model_ui, session
 
 
 def _when(value):
@@ -173,6 +173,38 @@ def overview_tab():
         top_users()
     with right, st.skeleton(height=300):
         model_usage()
+    with st.skeleton(height=260):
+        page_answers()
+
+
+def page_answers():
+    """
+    Answers on every page, for everyone: per page and per layer, how many, how fast and how many tokens.
+
+    Inputs:
+        None.
+
+    Returns:
+        None.
+    """
+    try:
+        rows = database.page_results_summary()
+        st.markdown("##### Answers on every page")
+        if not rows:
+            st.caption("No answers saved yet.")
+            return
+        total = sum(r["answers"] for r in rows)
+        free = sum(r["answers"] for r in rows if r["layer"] in ("rules", "cache", "saved", "command", "tool"))
+        st.caption(f"{total:,} answers · {free / total:.0%} without any AI (no tokens)")
+        st.dataframe([{"page": history.PAGE_LABELS.get(r["page"], r["page"]),
+                       "answered by": history.LAYER_LABELS.get(r["layer"], r["layer"]), "answers": r["answers"],
+                       "failed": r["failed"],
+                       "average time (s)": round(r["avg_latency_ms"] / 1000, 2) if r["avg_latency_ms"] is not None
+                       else None, "input tokens": r["input_tokens"], "output tokens": r["output_tokens"],
+                       "total tokens": r["total_tokens"]} for r in rows],
+                     hide_index=True, width="stretch", alt="Answers per page and per answering layer")
+    except ToolboxError as error:
+        st.error(f"Could not load the answers: {error}")
 
 
 # ---------------------------------------------------------------------------
@@ -347,7 +379,7 @@ def email_tab(admin):
                    "sent. Set SMTP_USER and SMTP_PASSWORD (for Gmail an App Password) in the secrets or .env.")
     if st.button("Send me a test e-mail", icon=":material/outgoing_mail:", key="test_mail"):
         try:
-            subject, text, html_body = mailer.notification_email("Test e-mail from Assistant 5",
+            subject, text, html_body = mailer.notification_email(f"Test e-mail from {APP_NAME}",
                                                                  ["If you can read this, e-mail sending works."])
             result = mailer.send_email(admin["email"], subject, text, html_body)
             st.success("Sent." if result["delivered"] else "Saved to the outbox (e-mail is not set up).")

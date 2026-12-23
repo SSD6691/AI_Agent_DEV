@@ -35,7 +35,7 @@ import base64
 import html
 import math
 
-from toolbox import avatar, personas, role_themes
+from toolbox import APP_NAME, avatar, personas, role_themes
 
 EMBLEM_KINDS = ("sunburst", "moon", "star_laurel", "bolt", "trident", "ring", "circuit", "thunderbolt", "planet",
                 "comet", "web", "core", "star", "storm", "crack", "claws", "crosshair", "mystic", "slashes",
@@ -226,7 +226,7 @@ def emblem_svg(hero_key, size=96):
     """
     data = personas.hero(hero_key)
     if not data:
-        return _badge(("#4F46E5", "#7C3AED"), _symbol(""), size, "Assistant 5")
+        return _badge(("#4F46E5", "#7C3AED"), _symbol(""), size, APP_NAME)
     return _badge((data["hero"][0], data["hero"][-1]), _symbol(data["emblem"]), size, f"{data['name']} emblem")
 
 

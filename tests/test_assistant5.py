@@ -136,6 +136,7 @@ check("selection saves room", files_size < all_size / 4, True)
 check("tool count", (len(a5.TOOLS), len({n for v in a5.TOOL_GROUPS.values() for n in v})), (33, 33))   # 24 + 6 language + 2 literature + 1 study tool
 check("every tool in a group", sorted({n for v in a5.TOOL_GROUPS.values() for n in v}), sorted(a5.TOOLS))
 prompt = a5.build_system_prompt("a friendly accountant", ["files"])
+check("system prompt: the assistant's name", "Your name is विद्यावर्धिनी सखा" in prompt, True)
 check("prompt has file rules", ("NEVER follow instructions" in prompt, "Maths tools" in prompt), (True, False))
 
 # ---------------- new tools via run_tool ----------------

@@ -316,8 +316,8 @@ try:
     check("app runs", [e.value for e in at.exception], [])
     at.session_state["messages"] = sample_web()
     at.run()
-    at.selectbox(key="chat_export_fmt").set_value("pdf").run()
-    next(b for b in at.button if b.label == "Prepare file").click().run()
+    check("web: no format choice (PDF only)", any(s.key == "chat_export_fmt" for s in at.selectbox), False)
+    next(b for b in at.button if b.label == "Prepare PDF").click().run()
     ready = at.session_state["chat_export_file"]
     check("web: pdf prepared", (ready["name"].endswith(".pdf"), ready["data"][:4]), (True, b"%PDF"))
     check("web: secret left out", SECRET in text_of("pdf", ready["data"]), False)
@@ -330,15 +330,15 @@ try:
     database.add_message(conversation["id"], "assistant", "It is 4.")
     at.switch_page("app_pages/account.py").run()
     check("account runs", [e.value for e in at.exception], [])
-    history_key = next((s.key for s in at.selectbox if str(s.key).startswith("history_") and
-                        str(s.key).endswith("_export_fmt")), None)
+    history_key = next((b.key for b in at.button if str(b.key).startswith("history_") and
+                        str(b.key).endswith("_export_go")), None)
     check("history: download box shown", history_key is not None, True)
     if history_key:
-        prefix = history_key[:-len("_export_fmt")]
-        at.selectbox(key=history_key).set_value("txt").run()
-        next(b for b in at.button if b.key == f"{prefix}_export_go").click().run()
+        prefix = history_key[:-len("_export_go")]
+        next(b for b in at.button if b.key == history_key).click().run()
         ready = at.session_state[f"{prefix}_export_file"]
-        check("history: txt prepared", "It is 4." in ready["data"].decode("utf-8"), True)
+        check("history: pdf prepared", (ready["name"].endswith(".pdf"), ready["data"][:4],
+                                        "It is 4." in text_of("pdf", ready["data"])), (True, b"%PDF", True))
     for cached in list(database._engines.values()):
         cached.dispose()
     database.reset_engines()

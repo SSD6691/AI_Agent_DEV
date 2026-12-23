@@ -81,14 +81,14 @@ from pathlib import Path
 import streamlit as st
 
 import assistant_5 as a5
-from toolbox import (ToolboxError, activity, ai_provider, auth, avatar, chat_export, database, document_reader,
+from toolbox import (APP_NAME, ToolboxError, activity, ai_provider, auth, avatar, chat_export, database, document_reader,
                      document_search, formatting, hero_themes, personas, quotas, tool_learning)
 from webui import downloads, models as model_ui, session
 
 # ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
-APP_TITLE = "Assistant 5"
+APP_TITLE = APP_NAME                      # "विद्यावर्धिनी सखा" (toolbox/__init__.py)
 UPLOAD_ROOT = Path(tempfile.gettempdir()) / "assistant5_sessions"
 MAX_FILES = 10
 MAX_FILE_MB = 25
@@ -1118,14 +1118,94 @@ def render_learning_card():
 # ---------------------------------------------------------------------------
 # Page parts
 # ---------------------------------------------------------------------------
+def qr_pdf(png):
+    """
+    A QR code picture as a one-page PDF (the web app's downloads are always PDF).
+
+    Inputs:
+        png (bytes): The QR code as PNG.
+
+    Returns:
+        bytes: The PDF (the PNG itself if the picture could not be converted, so the button still works).
+    """
+    try:
+        import io as _io
+        from PIL import Image
+        picture = Image.open(_io.BytesIO(png)).convert("RGB")
+        page = Image.new("RGB", (picture.width + 80, picture.height + 80), "white")
+        page.paste(picture, (40, 40))
+        out = _io.BytesIO()
+        page.save(out, format="PDF", resolution=150)
+        return out.getvalue()
+    except Exception:                                   # a broken picture must not break the page
+        return png
+
+
+def files_panel():
+    """
+    The "📁 Your files" part of the left panel (Chat page only): upload any number of files (every type the
+    document reader supports), see them, delete one or all.
+
+    Inputs:
+        None (reads and updates the session).
+
+    Returns:
+        None.
+    """
+    ss = st.session_state
+    st.markdown("### 📁 Your files <span style='font-size:.75rem;color:#64748B'>(optional)</span>",
+                unsafe_allow_html=True)
+    uploads = st.file_uploader(f"Drop files here – up to {MAX_FILES}, {MAX_FILE_MB} MB each",
+                               type=allowed_extensions(), accept_multiple_files=True,
+                               key=f"uploader_{ss.uploader_key}")
+    if uploads:
+        with st.spinner("Reading your files…"):
+            ss.last_upload_report = save_uploads([(u.name, u.getvalue()) for u in uploads], ss.folder,
+                                                 ss.fingerprints)
+            try:
+                ss.engine["index"].refresh()
+            except ToolboxError:
+                pass
+            for report in ss.last_upload_report:       # database: the file and its text
+                if report["status"] == "saved":
+                    document = ss.engine["index"].document(report["saved_as"])
+                    if document:
+                        record("file_uploaded", document)
+        ss.uploader_key += 1
+        st.rerun()
+    for report in ss.last_upload_report:
+        if report["status"] == "duplicate":
+            st.caption(f"↺ {report['name']}: {report['reason']}")
+        elif report["status"] == "refused":
+            st.caption(f"✗ {report['name']}: {report['reason']}")
+    overview = files_overview()
+    for item in overview["files"]:
+        details = ", ".join(f"{item[k] if not isinstance(item[k], list) else len(item[k])} {k}"
+                            for k in ("pages", "sheets", "slides") if k in item)
+        left, right = st.columns([5, 1])
+        left.markdown(f'<span class="chip">✓ {html.escape(item["file"])} · {html.escape(details or item["kind"])}'
+                      '</span>', unsafe_allow_html=True)
+        if right.button("", icon=":material/delete:", key=f"del_{item['file']}", help=f"Remove {item['file']}"):
+            delete_files([item["file"]])
+            st.rerun()
+    for name, message in overview["errors"].items():
+        st.markdown(f'<span class="chip bad">⚠ {html.escape(name)}</span>', unsafe_allow_html=True)
+        st.caption(html.escape(message[:160]))
+    if overview["files"] and st.button("Delete all my files", icon=":material/delete_sweep:"):
+        delete_files()
+        ss.last_upload_report = []
+        st.rerun()
+
+
 def render_sidebar(secrets, chat=True):
     """
-    Draw the left panel: persona and avatar, files, AI model, settings, AI status, usage and - on the Chat page -
-    the session actions. main() calls it on every page, so the panel is the same everywhere.
+    Draw the left panel: persona and avatar, AI model, settings, AI status, usage and - on the Chat page only -
+    the files panel (uploads) and the session actions. main() calls it on every page. Uploading is only offered
+    on the Chat page (the अनुवाद and Calculator pages have their own upload box; the tool pages have none).
 
     Inputs:
         secrets (dict): From load_secrets().
-        chat (bool):    True on the Chat page: also show "Clear chat" and "Download chat".
+        chat (bool):    True on the Chat page: also show the files panel, "Clear chat" and "Download chat (PDF)".
 
     Returns:
         None.
@@ -1177,55 +1257,18 @@ def render_sidebar(secrets, chat=True):
                                       index=list(modes).index(ss.avatar_mode), horizontal=False)
             if ss.avatar_mode == "emoji":
                 ss.avatar_emoji = st.text_input("Emoji", value=ss.avatar_emoji, max_chars=4) or "🤖"
+            elif ss.avatar_mode == "upload" and not chat:      # uploads only on the Chat page
+                st.caption("Upload your own picture on the Chat page.")
             elif ss.avatar_mode == "upload":
                 picture = st.file_uploader("Picture (PNG/JPG, max 2 MB)", type=["png", "jpg", "jpeg"], key="avatar_pic")
                 if picture is not None and picture.size <= 2 * 1024 * 1024:
                     ss.avatar_upload = picture.getvalue()
 
-        st.markdown("### 📁 Your files <span style='font-size:.75rem;color:#64748B'>(optional)</span>",
-                    unsafe_allow_html=True)
-        uploads = st.file_uploader(f"Drop files here – up to {MAX_FILES}, {MAX_FILE_MB} MB each",
-                                   type=allowed_extensions(), accept_multiple_files=True,
-                                   key=f"uploader_{ss.uploader_key}")
-        if uploads:
-            with st.spinner("Reading your files…"):
-                ss.last_upload_report = save_uploads([(u.name, u.getvalue()) for u in uploads], ss.folder,
-                                                     ss.fingerprints)
-                try:
-                    ss.engine["index"].refresh()
-                except ToolboxError:
-                    pass
-                for report in ss.last_upload_report:       # database: the file and its text
-                    if report["status"] == "saved":
-                        document = ss.engine["index"].document(report["saved_as"])
-                        if document:
-                            record("file_uploaded", document)
-            ss.uploader_key += 1
-            st.rerun()
-        for report in ss.last_upload_report:
-            if report["status"] == "duplicate":
-                st.caption(f"↺ {report['name']}: {report['reason']}")
-            elif report["status"] == "refused":
-                st.caption(f"✗ {report['name']}: {report['reason']}")
-        overview = files_overview()
-        for item in overview["files"]:
-            details = ", ".join(f"{item[k] if not isinstance(item[k], list) else len(item[k])} {k}"
-                                for k in ("pages", "sheets", "slides") if k in item)
-            left, right = st.columns([5, 1])
-            left.markdown(f'<span class="chip">✓ {html.escape(item["file"])} · {html.escape(details or item["kind"])}'
-                          '</span>', unsafe_allow_html=True)
-            if right.button("", icon=":material/delete:", key=f"del_{item['file']}", help=f"Remove {item['file']}"):
-                delete_files([item["file"]])
-                st.rerun()
-        for name, message in overview["errors"].items():
-            st.markdown(f'<span class="chip bad">⚠ {html.escape(name)}</span>', unsafe_allow_html=True)
-            st.caption(html.escape(message[:160]))
-        if overview["files"] and st.button("Delete all my files", icon=":material/delete_sweep:"):
-            delete_files()
-            ss.last_upload_report = []
-            st.rerun()
+        if chat:                                  # the files panel belongs to the Chat page only
+            files_panel()
 
         model_ui.model_picker()                   # 🧠 AI model: Automatic / OpenAI / Ollama + model + downloads
+
 
         st.markdown("### ⚙️ Settings")
         if "look_mode" not in ss:                 # the widgets start from the saved preferences
@@ -1260,7 +1303,7 @@ def render_sidebar(secrets, chat=True):
             if current is not None:               # the next message starts a new saved conversation
                 current.conversation_id = None
             st.rerun()
-        with st.expander("⬇️ Download chat", expanded=False):
+        with st.expander("⬇️ Download chat (PDF)", expanded=False):
             chat = chat_export.make_chat(chat_export.from_web(ss.messages), f"{APP_TITLE} chat", ss.role,
                                          session.current_look())
             downloads.download_box(chat, "chat")
@@ -1310,8 +1353,9 @@ def render_messages():
             for png in message.get("qr") or []:
                 st.image(png, width=220, caption="Scan with a phone camera",
                          alt="QR code for the requested text, ready to scan with a phone camera")
-                st.download_button("Download QR code", data=png, file_name="qr_code.png", mime="image/png",
-                                   icon=":material/download:", key=f"qr_{number}_{id(png)}")
+                st.download_button("Download QR code (PDF)", data=lambda picture=png: qr_pdf(picture),
+                                   file_name="qr_code.pdf", mime="application/pdf",
+                                   icon=":material/picture_as_pdf:", key=f"qr_{number}_{id(png)}")
             badges = []
             if message.get("seconds"):
                 badges.append(f"⏱ {message['seconds']:.1f}s")
@@ -1354,7 +1398,8 @@ def render_welcome():
 
 def render_quick_actions():
     """
-    Show quick-action buttons (file actions only when files exist) and the "Ask about" selector.
+    Show the quick-action buttons for files (only when files exist) and the "Ask about" selector. The password,
+    dice and world-clock buttons are gone: those have their own pages (typed requests still work in the chat).
 
     Inputs:
         None.
@@ -1364,12 +1409,10 @@ def render_quick_actions():
     """
     ss = st.session_state
     files = [item["file"] for item in files_overview()["files"]]
-    actions = [("Strong password", ":material/password:", "Make me a strong 16-character password"),
-               ("Roll dice", ":material/casino:", "Roll two dice"),
-               ("World clock", ":material/schedule:", "Show me the world clock")]
-    if files:
-        actions = [("Summarise my files", ":material/summarize:", "Summarise my files"),
-                   ("List my files", ":material/folder_open:", "List my files")] + actions
+    if not files:                                       # nothing to act on yet
+        return
+    actions = [("Summarise my files", ":material/summarize:", "Summarise my files"),
+               ("List my files", ":material/folder_open:", "List my files")]
     row = st.container(horizontal=True)
     for label, icon, text in actions:
         if row.button(label, icon=icon, key=f"qa_{label}"):
@@ -1473,7 +1516,7 @@ def build_pages():
                           "with a ready-filled form. Worked out by the toolbox: no AI, no tokens."),
              st.Page("app_pages/password.py", title="Strong password", icon=":material/password:",
                      help="Make passwords, passphrases and PINs with the secure random generator, or check how "
-                          "strong a password is. Nothing is sent to an AI or saved."),
+                          "strong a password is. Nothing is sent to an AI; passwords themselves are never saved."),
              st.Page("app_pages/dice.py", title="Roll dice", icon=":material/casino:",
                      help="Roll any number of dice with any number of sides; see the total and the chances."),
              st.Page("app_pages/world_clock.py", title="World clock", icon=":material/schedule:",
@@ -1497,6 +1540,11 @@ def main():
     Returns:
         None.
     """
+    try:                                                  # load the 1,070 calculators in the background, once
+        from toolbox import warmup
+        warmup.start_once()
+    except Exception:                                     # a warm-up is a bonus, never a reason to fail
+        pass
     previous = st.session_state                           # the tab icon follows the role (🦇 for Batman ...)
     try:
         icon = hero_themes.tab_icon(previous.get("role", ""), session.current_theme()) if "role" in previous else "🤖"

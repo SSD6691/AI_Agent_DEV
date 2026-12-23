@@ -12,7 +12,7 @@ How it works
         SMTP_USER      the sending account, e.g. "yourname@gmail.com"
         SMTP_PASSWORD  for Gmail: a 16-character App Password (NOT the normal Gmail password)
         MAIL_FROM      the From address (default: SMTP_USER)
-        MAIL_FROM_NAME the From name (default: "Assistant 5")
+        MAIL_FROM_NAME the From name (default: the app name, "विद्यावर्धिनी सखा")
         APP_URL        the web app's address, mentioned in e-mails (optional)
   - When SMTP is NOT configured, nothing is sent: the e-mail is saved as an .eml file in the
     outbox folder (MAIL_OUTBOX_DIR, default data/outbox) so the owner can still see codes while
@@ -49,7 +49,7 @@ from email.parser import BytesParser
 from email.utils import formataddr, make_msgid
 from pathlib import Path
 
-from toolbox import ToolboxError
+from toolbox import APP_NAME, ToolboxError
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTBOX = PROJECT_ROOT / "data" / "outbox"
@@ -190,7 +190,7 @@ def _build_message(to, subject, text, html=None):
     """
     sender = _setting("MAIL_FROM", _setting("SMTP_USER", "assistant5@localhost"))
     message = EmailMessage()
-    message["From"] = formataddr((_setting("MAIL_FROM_NAME", "Assistant 5"), sender))
+    message["From"] = formataddr((_setting("MAIL_FROM_NAME", APP_NAME), sender))
     message["To"] = to
     message["Subject"] = " ".join(str(subject or "").split())[:200]       # no line breaks in headers
     message["Message-ID"] = make_msgid(domain=sender.split("@")[-1] if "@" in sender else "localhost")
@@ -353,7 +353,7 @@ def code_email(purpose, code, minutes=10):
     subject, line = PURPOSE_TEXT[purpose]
     subject = f"{subject}: {code}"
     text = (f"{line}:\n\n    {code}\n\nThe code expires in {minutes} minutes and works once.\n"
-            "Never share it with anyone - Assistant 5 will never ask you for it.\n\n"
+            f"Never share it with anyone - {APP_NAME} will never ask you for it.\n\n"
             "If you did not ask for this, you can ignore this e-mail.")
     if _setting("APP_URL"):
         text += f"\n\nOpen the app: {_setting('APP_URL')}"

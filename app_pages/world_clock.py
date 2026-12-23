@@ -5,6 +5,8 @@ The 🕰️ World clock page of the web app (signed-in users): the time now in c
 between time zones, worked out by toolbox/world_clock.py (no AI, no internet).
 
 What the page shows:
+    Look      - the "interstellar" theme (toolbox/page_themes.py): deep space, a drifting starfield with
+                time-dilation formulas, a black-hole emblem and orbit rings around the clock cards.
     Clocks    - a card per city (time, day, date, UTC offset, time-zone abbreviation, summer time), from
                 west to east; cities are chosen from the major cities, and any other city or IANA time zone
                 (for example "Asia/Kathmandu") can be added. The cards refresh every 30 seconds.
@@ -24,7 +26,8 @@ import html
 import streamlit as st
 
 from toolbox import ToolboxError, world_clock
-from webui import session
+from toolbox import page_themes
+from webui import history, session
 
 DEFAULT_CITIES = ["Mumbai", "London", "New York", "Tokyo", "Sydney", "Dubai"]
 PER_ROW = 3
@@ -51,8 +54,8 @@ def clocks(zones):
         return
     for start in range(0, len(times), PER_ROW):
         columns = st.columns(PER_ROW)
-        for column, item in zip(columns, times[start:start + PER_ROW]):
-            with column.container(border=True, height="stretch"):
+        for offset, (column, item) in enumerate(zip(columns, times[start:start + PER_ROW])):
+            with column.container(border=True, height="stretch", key=f"clock_card_{start + offset}"):
                 st.markdown(f"**{html.escape(item['city'])}**")
                 st.markdown(f"<div style='font-size:1.8rem;font-weight:600'>{html.escape(item['time_12h'])}</div>",
                             unsafe_allow_html=True)
@@ -84,12 +87,17 @@ def converter():
         submitted = st.form_submit_button("Convert", type="primary", icon=":material/schedule:")
     if not submitted:
         return
+    started = history.timer()
+    question = f"{moment.strip()} {day.strip()} in {source} -> {target}".replace("  ", " ")
     try:
         result = world_clock.convert_time(moment.strip(), source, target, date=day.strip() or None)
         start, end = result["from"], result["to"]
-        st.success(f"{start['time_12h']} {start['day']} in {start['city']} = **{end['time_12h']} {end['day']}** "
-                   f"in {end['city']} ({result['day_change']})")
+        answer = (f"{start['time_12h']} {start['day']} in {start['city']} = **{end['time_12h']} {end['day']}** "
+                  f"in {end['city']} ({result['day_change']})")
+        history.record("clock", question, answer.replace("**", ""), started=started)
+        st.success(answer)
     except ToolboxError as error:
+        history.record("clock", question, str(error), started=started, ok=False)
         st.error(str(error), icon=":material/error:")
 
 
@@ -103,10 +111,12 @@ def render():
     Returns:
         None.
     """
-    session.apply_look()
+    themed = session.apply_tool_theme("interstellar")       # toolbox/page_themes.py
     if not session.refresh_user():
         st.stop()
     st.title("World clock", anchor=False)
+    if themed:
+        st.html(page_themes.banner_html("interstellar"))
     st.caption("The time now around the world, and a converter between time zones.")
     try:
         cities = list(world_clock.MAJOR_TIMEZONES)

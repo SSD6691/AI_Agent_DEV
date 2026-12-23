@@ -253,6 +253,29 @@ def sync_preferences():
         ss.pref_font = ss.font_size
 
 
+def apply_tool_theme(kind):
+    """
+    Add a tool page's own themed look (toolbox/page_themes.py: "matrix", "inception" or "interstellar") with the
+    visitor's text size; with the "Standard" page look only the text size is applied.
+
+    Inputs:
+        kind (str): The theme.
+
+    Returns:
+        bool: True when the themed look is drawn (not "Standard").
+    """
+    ss = st.session_state
+    sync_preferences()
+    try:
+        from toolbox import page_themes
+        st.html(page_themes.theme_css(kind, font_size=ss.pref_font, mode=ss.pref_look))
+        if ss.pref_look == "role":
+            st.logo(page_themes.emblem_svg(kind, 96), size="large")
+    except Exception:                                   # a look must never break the page
+        pass
+    return ss.pref_look == "role"
+
+
 def apply_look():
     """
     Add the page look (colours, fonts, background for the role) and the text size to the page.

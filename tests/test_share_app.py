@@ -217,9 +217,12 @@ try:
     check("app.yaml secret resources", all(f"valueFrom: {key}" in app_yaml
                                            for key in ("openai-api-key", "database-url", "auth-secret")), True)
     check("app.yaml has no secret values", "sk-" in app_yaml, False)
-    guide = (ROOT / "SHARING.md").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    guide = readme.split("## 11. Appendix A: Sharing the app (step by step)", 1)[-1].split("## 12.", 1)[0]
     for topic in ("share_app.py", "Streamlit Community Cloud", "Neon", "Colab", "Databricks Apps", "App passwords"):
-        check(f"SHARING.md covers {topic}", topic in guide, True)
+        check(f"the sharing guide (README Appendix A) covers {topic}", topic in guide, True)
+    for old in ("SHARING.md", "MODELS.md", "LANGUAGES.md"):
+        check(f"{old} folded into the README", (ROOT / old).exists(), False)
 except Exception as error:                                    # an unexpected crash counts as a failure
     import traceback
     traceback.print_exc()

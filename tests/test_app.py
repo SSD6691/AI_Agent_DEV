@@ -260,9 +260,12 @@ try:
     at, client = start([("", [("calculate", {"expression": "0.15 * 240"})]), "15% of 240 is **36**."])
     check("no exception", list(at.exception), [])
     text = page_text(at)
-    check("hero and welcome", ("Assistant 5 · AI assistant" in text, "files are optional" in text), (True, True))
-    check("quick actions without files", [b.label for b in at.button if b.key and b.key.startswith("qa_")],
-          ["Strong password", "Roll dice", "World clock"])
+    check("hero and welcome", ("विद्यावर्धिनी सखा · AI assistant" in text, "files are optional" in text), (True, True))
+    check("old name gone", "Assistant 5" in text, False)
+    check("no quick actions without files (password, dice, clock have their own pages)",
+          [b.label for b in at.button if b.key and b.key.startswith("qa_")], [])
+    check("files panel on the Chat page", any(u.key and str(u.key).startswith("uploader_")
+                                               for u in at.get("file_uploader")), True)
     ask(at, "What is 15% of 240?")
     check("no exception after question", list(at.exception), [])
     messages = at.session_state.messages
@@ -275,7 +278,7 @@ try:
     # ---------------- role change switches the avatar ----------------
     at.selectbox(key="preset_role").set_value("pirate")
     next(b for b in at.button if b.label == "Apply role").click().run()
-    check("role applied", ("cheerful pirate captain" in at.session_state.role, "Assistant 5 · Pirate" in page_text(at)),
+    check("role applied", ("cheerful pirate captain" in at.session_state.role, "विद्यावर्धिनी सखा · Pirate" in page_text(at)),
           (True, True))
     check("pirate avatar drawn", "Pirate avatar" in app.avatar.make_avatar(role=at.session_state.role), True)
 

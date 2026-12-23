@@ -20,7 +20,7 @@ Picture models are scored separately: they must read "INVOICE TOTAL 1890" from a
     python tests/live/live_model_benchmark.py pictures          the local picture models
     python tests/live/live_model_benchmark.py openai gpt-6-luna one model only
 
-Results are added to Output_Files/model_benchmark.json (used for MODELS.md).
+Results are added to Output_Files/model_benchmark.json (used for the README's Appendix B).
 """
 
 

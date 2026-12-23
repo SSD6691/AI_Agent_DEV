@@ -21,7 +21,7 @@ How the link works
   - "Sign in with Google" needs a fixed address registered at Google, so it does not work on
     these random links (password and e-mail-code sign-in do).
 
-For a permanent address use Streamlit Community Cloud (see SHARING.md); to run the app on
+For a permanent address use Streamlit Community Cloud (see the README, Appendix A); to run the app on
 someone else's machine use notebooks/run_on_colab.ipynb or notebooks/run_on_databricks.py.
 
 Main functions (all return values; problems raise ShareError with a clear message):
@@ -391,7 +391,7 @@ def parse_arguments(argv=None):
     Returns:
         argparse.Namespace: .port, .no_app, .download, .zip
     """
-    parser = argparse.ArgumentParser(description="Share the Assistant 5 web app through a public link.")
+    parser = argparse.ArgumentParser(description="Share the विद्यावर्धिनी सखा web app (Assistant 5) through a public link.")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="local port of the app (default 8501)")
     parser.add_argument("--no-app", action="store_true", help="only open a link to an app that is already running")
     parser.add_argument("--download", action="store_true", help="download cloudflared if it is not installed")

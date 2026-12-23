@@ -290,7 +290,8 @@ try:
     check("header", "अनुवाद" in page and "Anuvāda" not in page, True)
     check("page name in Devanagari", 'title="अनुवाद"' in Path(APP_FILE).read_text(encoding="utf-8"), True)
     labels = [t.label for t in at.tabs]
-    check("only two tabs", [l for l in labels if l[0] in "🪔📜🔤🎯📚🔁"], ["🪔 Translate", "🔁 Script converter"])
+    check("three tabs", [l for l in labels if l[0] in "🪔📜🔤🎯📚🔁❓"],
+          ["🪔 Translate", "❓ Ask, one by one", "🔁 Script converter"])
     check("no Urdu under To", "urdu" in at.multiselect(key="anuvada_to").options, False)
     check("no Urdu under From", "urdu" in at.selectbox(key="anuvada_from").options, False)
     check("no Numbers section", any(t.key == "anuvada_number" for t in at.text_input), False)
@@ -328,7 +329,7 @@ try:
     check("quality check shown", any("Back into English" in str(c.value) for c in at.caption), True)
     check("copy boxes", sum(1 for c in at.code if c.value in ("नमस्ते दोस्त", "வணக்கம் நண்பரே")), 2)
     check("history", len(at.session_state["anuvada_history"]), 1)
-    check("downloads", len(at.get("download_button")) >= 2, True)
+    check("downloads: PDF only", [d.label for d in at.get("download_button")], ["Download PDF"])
     check("source caption", any("From **English**" in str(c.value) for c in at.caption), True)
 
     at.segmented_control(key="anuvada_time").set_value("dusk").run()
@@ -375,7 +376,7 @@ try:
     check("verse: no AI call", len(ALL_REQUESTS), asked)
     check("verse: answered by the rules", any("Worked out by rules" in str(c.value) for c in at.caption), True)
     check("verse: no 'Mark as correct' for rule answers", at.button(key="anuvada_approve_0").disabled, True)
-    check("verse: three downloads (text, Word, PDF)", len(at.get("download_button")), 3)
+    check("verse: one download (PDF)", len(at.get("download_button")), 1)
     at.text_area(key="anuvada_text").set_value("रामो वनं गच्छति")
     button(at, "Translate").click().run()
     check("sentence: translated by the AI", any("Translated by" in str(c.value) for c in at.caption), True)

@@ -221,7 +221,7 @@ try:
 
     # ---------------- database: approved translations and the answer cache ----------------
     database.init_db(database.get_engine())
-    check("schema 4", database.SCHEMA_VERSION, 4)
+    check("schema 4 or later (translation_cache, translation_memory)", database.SCHEMA_VERSION >= 4, True)
     user = database.create_user("rules@example.com", is_verified=True)
     stored = memory.approve(user["id"], "hindi", "english", "आज मौसम अच्छा है", "The weather is nice today.")
     check("approved stored", stored["target"], "english")
@@ -395,6 +395,34 @@ try:
     check("too big", "larger than" in raises("big", files.read_upload, "big.txt", b"x" * (files.MAX_FILE_BYTES + 1)),
           True)
     check("no text", "no text" in raises("blank", files.read_upload, "blank.txt", b"   \n  "), True)
+    # any file type (toolbox/page_files.py, shared with the Calculator page)
+    from toolbox import page_files
+    check("many file types offered", len(files.EXTENSIONS) > 100 and {"xlsx", "pptx", "csv", "png"} <= set(files.EXTENSIONS),
+          True)
+    import openpyxl
+    workbook = openpyxl.Workbook()
+    workbook.active.append(["Question"])
+    workbook.active.append(["Solve 3x + 5 = 20"])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    sheet = page_files.read_upload("questions.xlsx", buffer.getvalue(), purpose="answered")
+    check("Excel file read", (sheet["kind"], "Solve 3x + 5 = 20" in sheet["text"]), ("spreadsheet", True))
+    check("CSV file read", "Thank you" in files.read_upload("phrases.csv", b"text\nThank you\n")["text"], True)
+    from pptx import Presentation
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[1])
+    slide.shapes.title.text = "Good morning"
+    buffer = io.BytesIO()
+    deck.save(buffer)
+    check("PowerPoint file read", "Good morning" in files.read_upload("slides.pptx", buffer.getvalue())["text"], True)
+    from PIL import Image
+    buffer = io.BytesIO()
+    Image.new("RGB", (120, 60), "white").save(buffer, "PNG")
+    picture = raises("picture", page_files.read_upload, "photo.png", buffer.getvalue())
+    check("a picture without readable words is refused, not its description translated",
+          ("is a picture" in picture, "Image file" in picture), (True, False))
+    check("purpose in the message", "cannot be answered" in raises("exe2", page_files.read_upload, "x.exe", b"MZ",
+                                                                    purpose="answered"), True)
 
     # ---------------- Admin → Translation engines: the rules section ----------------
     # ---------------- every script (all_scripts.py) ----------------

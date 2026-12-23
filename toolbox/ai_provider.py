@@ -22,6 +22,11 @@ What this file provides:
     choose_openai_model(ids)  - the first moderately priced model the account has.
     classify_error(error)     - should a failed request move to the next provider?
     mask_secrets(text)        - hide API keys in any text.
+    capture_usage()           - "with capture_usage() as usage:" adds up the tokens (input, output, total), the
+                                number of AI calls, the time spent waiting for the AI, the providers and models
+                                of every AI call made inside the block - also from worker threads started with
+                                toolbox.parallel (they copy the caller's context). The pages use it to save each
+                                answer's tokens and latency (database.page_results).
     ProviderChain             - sends requests to the first working provider and
                                 switches automatically. It looks like an OpenAI
                                 client (chain.chat.completions.create(...)), so
@@ -64,6 +69,8 @@ printed, logged, returned or put in error messages (mask_secrets).
 All functions raise ToolboxError with a clear message on invalid input.
 """
 
+import contextlib
+import contextvars
 import json
 import os
 import re
@@ -91,6 +98,8 @@ DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 OPENAI_MODEL_PREFERENCE = list(model_catalog.OPENAI_ORDER)
 MAX_REPAIRS = 3                           # request fixes tried for one provider before giving up
 
+_USAGE_CAPTURE = contextvars.ContextVar("usage_capture", default=None)    # the open capture_usage() box
+_CAPTURE_LOCK = threading.Lock()
 STICKY_SECONDS = 600                      # how long a failed provider is skipped
 DEFAULT_MAX_SESSION_TOKENS = 300_000      # spending guard for cloud providers
 CHECK_TIMEOUT = 10                        # seconds for a start-up health check
@@ -695,6 +704,8 @@ def send_request(provider, messages, settings):
             raise ToolboxError(f"{provider.model} needs the Responses API, which this client does not have "
                                "(pip install -U openai).")
         request = to_responses_request(messages, settings)
+        if "timeout" in settings:                       # a per-request time limit (provider_timeouts)
+            request["timeout"] = settings["timeout"]
         return from_responses(client.responses.create(model=provider.model, **request))
     return client.chat.completions.create(model=provider.model, messages=messages, **settings)
 
@@ -801,6 +812,58 @@ def local_slot(provider):
         if key not in _local_slots:
             _local_slots[key] = threading.BoundedSemaphore(size)
         return _local_slots[key]
+
+
+@contextlib.contextmanager
+def capture_usage():
+    """
+    Add up the token usage of every AI call made inside a "with" block (for saving one answer's numbers).
+
+    Inputs:
+        None.
+
+    Returns:
+        A context manager giving a dict that fills in while the block runs:
+        {"calls": int, "input_tokens": int, "output_tokens": int, "total_tokens": int,
+         "ai_latency_ms": int (summed over the calls), "providers": [names in order], "models": [names in order]}.
+    """
+    box = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "ai_latency_ms": 0,
+           "providers": [], "models": []}
+    token = _USAGE_CAPTURE.set(box)
+    try:
+        yield box
+    finally:
+        _USAGE_CAPTURE.reset(token)
+
+
+def _add_to_capture(provider, counts, latency_ms):
+    """
+    Add one AI call to the open capture_usage() box, if there is one (never raises).
+
+    Inputs:
+        provider (Provider):     Who answered.
+        counts (dict):           {"prompt_tokens", "completion_tokens", "total_tokens"}.
+        latency_ms (int | None): How long the call took.
+
+    Returns:
+        None.
+    """
+    box = _USAGE_CAPTURE.get()
+    if box is None:
+        return
+    try:
+        with _CAPTURE_LOCK:                            # parallel translation pieces add at the same time
+            box["calls"] += 1
+            box["input_tokens"] += counts["prompt_tokens"]
+            box["output_tokens"] += counts["completion_tokens"]
+            box["total_tokens"] += counts["total_tokens"]
+            box["ai_latency_ms"] += int(latency_ms or 0)
+            if provider.name not in box["providers"]:
+                box["providers"].append(provider.name)
+            if provider.model not in box["models"]:
+                box["models"].append(provider.model)
+    except Exception:                                  # counting must never break an answer
+        pass
 
 
 class ProviderChain:
@@ -1104,6 +1167,7 @@ class ProviderChain:
             entry["requests"] += 1
             for key, value in counts.items():
                 entry[key] += value
+        _add_to_capture(provider, counts, latency_ms)
         if callable(self.on_usage):
             event = dict(self.context)
             event.update(provider=provider.name, model=provider.model, input_tokens=counts["prompt_tokens"],
@@ -1130,7 +1194,14 @@ class ProviderChain:
 
         Inputs:
             messages (list[dict]): Chat messages.
-            **options:             tools, response_format, temperature, max_tokens ... (model is chosen per provider)
+            **options:             tools, response_format, temperature, max_tokens ... (model is chosen per provider).
+                                   Two options are for the chain itself:
+                                   provider_order (list[str]): try these providers first, in this order
+                                       (e.g. ["ollama", "openai"] on the Calculator and अनुवाद pages); a forced
+                                       provider (force()) still wins;
+                                   provider_timeouts (dict): seconds per provider for this request
+                                       (e.g. {"ollama": 45}); a provider that runs out of time is skipped and the
+                                       next one answers.
 
         Returns:
             object: The chat completion response (its .provider_label attribute names who answered).
@@ -1141,11 +1212,16 @@ class ProviderChain:
                           provider's error when every provider failed.
         """
         options.pop("model", None)
+        order = options.pop("provider_order", None) or []
+        timeouts = options.pop("provider_timeouts", None) or {}
         if not options.get("tools"):
             options.pop("tools", None)
         if callable(self.before_call):
             self.before_call(dict(self.context))       # may raise ToolboxError (e.g. token quota used up)
         candidates = self._candidates()
+        if order and not self.forced:                   # this request's own order (stable for the others)
+            rank = {name: number for number, name in enumerate(order)}
+            candidates = sorted(candidates, key=lambda p: rank.get(p.name, len(rank)))
         if not candidates:
             raise ToolboxError("No AI provider can be used right now (all failed or the token limit was reached).")
         last_error = None
@@ -1154,6 +1230,8 @@ class ProviderChain:
                 last_error = ToolboxError(f"{provider.name} has no model (set OPENAI_MODEL or MODEL in .env).")
                 continue
             attempt = request_settings(provider, options)
+            if timeouts.get(provider.name):
+                attempt["timeout"] = timeouts[provider.name]
             for _ in range(2 + MAX_REPAIRS):      # extra passes only when a setting was refused and fixed
                 try:
                     started = time.time()
@@ -1174,6 +1252,8 @@ class ProviderChain:
                     if fixed:                       # e.g. the model needs reasoning_effort="none": retry fixed
                         if fixed == "responses":
                             attempt = request_settings(provider, options)
+                            if timeouts.get(provider.name):
+                                attempt["timeout"] = timeouts[provider.name]
                         continue
                     if "response_format" in attempt and OPENAI_AVAILABLE and isinstance(error, openai.BadRequestError):
                         attempt.pop("response_format")

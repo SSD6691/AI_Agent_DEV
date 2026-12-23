@@ -5,6 +5,8 @@ The 🎲 Roll dice page of the web app (signed-in users): rolls dice with the se
 toolbox/dice.py. No AI is used.
 
 What the page shows:
+    Look      - the "inception" theme (toolbox/page_themes.py): slate and gold, folding "dream levels" with
+                probability formulas (Bayes, the binomial, the bell curve) behind the page and a spinning top.
     Dice      - quick choices d4, d6, d8, d10, d12, d20, d100 or any number of sides (2-1000), and how many
                 dice (1-100).
     Roll      - each die (six-sided dice drawn as ⚀-⚅), the total, the lowest and the highest roll.
@@ -23,7 +25,8 @@ import datetime
 import streamlit as st
 
 from toolbox import ToolboxError, dice
-from webui import session
+from toolbox import page_themes
+from webui import history, session
 
 FACES = "⚀⚁⚂⚃⚄⚅"
 PRESETS = [4, 6, 8, 10, 12, 20, 100]
@@ -61,7 +64,10 @@ def roll(count, sides):
         ToolboxError: For numbers outside the allowed ranges.
     """
     ss = st.session_state
+    started = history.timer()
     result = dice.roll_dice(count, sides)
+    history.record("dice", f"Roll {count}d{sides}", f"{faces(result['rolls'], result['sides'])} = {result['total']}",
+                   started=started, details={"count": count, "sides": sides})
     ss.dice_last = result
     ss.dice_history.insert(0, {"time": datetime.datetime.now().strftime("%H:%M:%S"), **result})
     del ss.dice_history[HISTORY_SIZE:]
@@ -103,11 +109,13 @@ def render():
         None.
     """
     ss = st.session_state
-    session.apply_look()
+    themed = session.apply_tool_theme("inception")       # toolbox/page_themes.py
     if not session.refresh_user():
         st.stop()
     ss.setdefault("dice_history", [])
     st.title("Roll dice", anchor=False)
+    if themed:
+        st.html(page_themes.banner_html("inception"))
     st.caption("Fair rolls from your computer's secure random generator.")
     try:
         left, right = st.columns(2, vertical_alignment="bottom")

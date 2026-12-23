@@ -3,9 +3,11 @@ app_pages/password.py
 
 The 🔐 Strong password page of the web app (signed-in users): makes passwords, passphrases and PINs with the
 operating system's secure random generator (toolbox/password_generator.py) and checks how strong a password is.
-No AI is used and nothing made here is sent anywhere or saved.
+No AI is used; your history keeps only the kind and strength of what was made, never the password.
 
 What the page shows:
+    Look      - the cryptographic "matrix" theme (toolbox/page_themes.py): green on black, a monospace font,
+                falling code (katakana, digits, binary) behind the page and a padlock emblem.
     Kind      - Password, Passphrase, PIN or "Check a password".
     Password  - length (8-128), uppercase / lowercase / digits / symbols, leave out look-alike characters
                 (0 O 1 l I ...), how many to make (1-10).
@@ -27,7 +29,8 @@ This file is run by st.navigation (app.py) as a page script; it calls render() a
 import streamlit as st
 
 from toolbox import ToolboxError, password_generator as pg
-from webui import session
+from toolbox import page_themes
+from webui import history, session
 
 KINDS = {"password": "Password", "passphrase": "Passphrase", "pin": "PIN", "check": "Check a password"}
 STRENGTH_ICONS = {"Very weak": "🔴", "Weak": "🟠", "Reasonable": "🟡", "Strong": "🟢", "Very strong": "🟢"}
@@ -192,11 +195,14 @@ def render():
         None.
     """
     ss = st.session_state
-    session.apply_look()
+    themed = session.apply_tool_theme("matrix")       # toolbox/page_themes.py
     if not session.refresh_user():
         st.stop()
     st.title("Strong password", anchor=False)
-    st.caption("Made with your computer's secure random generator. Nothing is sent to an AI or saved.")
+    if themed:
+        st.html(page_themes.banner_html("matrix"))
+    st.caption("Made with your computer's secure random generator. Nothing is sent to an AI; your history keeps "
+               "only the kind and strength, never the password itself.")
     kind = st.segmented_control("Kind", list(KINDS), format_func=KINDS.get, key="pw_kind", default="password",
                                 required=True)
     try:
@@ -204,9 +210,15 @@ def render():
             check_tab()
             return
         maker = {"password": password_options, "passphrase": passphrase_options, "pin": pin_options}[kind]
+        started = history.timer()
         made = maker()
         if made is not None:
             ss.pw_results = {"kind": kind, "items": made}
+            strengths = ", ".join(str(item.get("strength", "")) for item in made)
+            history.record("password", f"Make {len(made)} {kind}(s)",                 # never the secret itself
+                           f"[generated {kind} left out] · strength: {strengths}", started=started,
+                           details={"kind": kind, "count": len(made),
+                                    "length": made[0].get("length") or made[0].get("words")})
         if ss.get("pw_results") and ss.pw_results["kind"] == kind:
             show_results(ss.pw_results["items"], kind)
     except ToolboxError as error:

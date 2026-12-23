@@ -2,7 +2,8 @@
 toolbox/languages/report.py
 
 The language report: translation quality per language and engine (from the live benchmark), grammar coverage,
-review status, scripts and literature - written to LANGUAGES.md, and the badges the translator shows.
+review status, scripts and literature - written into the README (Appendix C, between the
+<!-- languages-report:start --> and <!-- languages-report:end --> markers), and the badges the translator shows.
 
 How quality is measured (tests/live/live_translate_benchmark.py):
     1. A fixed set of English sentences (SENTENCES) is translated into each Indian language by each engine.
@@ -23,8 +24,10 @@ What this file provides:
     language_ok(text, language)    - False when the detector is sure the text is in another language.
     recheck(data)                  - apply that check to saved results again.
     load_benchmark(path) / save_benchmark(data, path) - the results (toolbox/languages/benchmark.json).
-    languages_markdown(benchmark)  - the text of LANGUAGES.md (the languages of the अनुवाद page: Urdu left out).
-    write_languages_markdown(...)  - write LANGUAGES.md.
+    languages_markdown(benchmark)  - the report as a stand-alone Markdown document (the languages of the अनुवाद
+                                     page: Urdu left out).
+    readme_block(benchmark)        - the same report as it appears inside the README (headings one level down).
+    write_languages_markdown(...)  - put the report into the README (or write a stand-alone file to a path).
 """
 
 import json
@@ -38,7 +41,9 @@ from toolbox.languages.scripts import script_counts
 GOOD, FAIR = 55.0, 40.0
 OTHER_LANGUAGE_SHARE = 0.4          # a best guess this confident for another language marks the answer as wrong
 BENCHMARK_FILE = Path(__file__).resolve().parent / "benchmark.json"
-REPORT_EXCLUDED = {"urdu"}          # not offered on the अनुवाद page, so left out of LANGUAGES.md (the chat keeps it)
+REPORT_EXCLUDED = {"urdu"}          # not offered on the अनुवाद page, so left out of the report (the chat keeps it)
+README_START = "<!-- languages-report:start -->"
+README_END = "<!-- languages-report:end -->"
 ENGINE_NAMES = {"openai": "OpenAI", "ollama": "Local (Ollama)", "indictrans": "IndicTrans2 (offline)"}
 SENTENCES = [
     "The train to Delhi leaves at seven in the morning.",
@@ -224,7 +229,7 @@ def _cell(value):
 
 def languages_markdown(benchmark=None):
     """
-    The text of LANGUAGES.md.
+    The language report as a stand-alone Markdown document.
 
     Inputs:
         benchmark (dict | None): Benchmark results (None = load_benchmark()).
@@ -249,7 +254,8 @@ def languages_markdown(benchmark=None):
         "",
         f"What the assistant can do in each of the {len(indian)} Indian languages of the अनुवाद page, and how well "
         "each translation engine translates into it (Urdu is not offered on that page and is left out here; the "
-        "chat still translates it). See also [README §2.8](README.md#28-translating) and [MODELS.md](MODELS.md).",
+        "chat still translates it). See also [README §2.8](README.md#28-translating) and [Appendix B]"
+        "(README.md#12-appendix-b-choosing-an-ai-model).",
         "",
         "## Translation quality",
         "",
@@ -323,19 +329,56 @@ def languages_markdown(benchmark=None):
     return "\n".join(lines) + "\n"
 
 
-def write_languages_markdown(path=None, benchmark=None):
+def readme_block(benchmark=None):
     """
-    Write LANGUAGES.md (next to README.md).
+    The language report as it appears in the README's Appendix C: without its own title, headings one level
+    down, links pointing inside the README.
 
     Inputs:
-        path (str | Path | None):  Where to write (None = <project>/LANGUAGES.md).
+        benchmark (dict | None): Benchmark results (None = load_benchmark()).
+
+    Returns:
+        str: Markdown (no markers).
+    """
+    lines = languages_markdown(benchmark).split("\n")
+    if lines and lines[0].startswith("# "):
+        lines = lines[1:]
+    out = []
+    for line in lines:
+        if line.startswith("## ") or line.startswith("### "):
+            line = "#" + line
+        out.append(line.replace("](README.md#", "](#"))
+    return "\n".join(out).strip("\n") + "\n"
+
+
+def write_languages_markdown(path=None, benchmark=None):
+    """
+    Put the language report into the README's Appendix C (between README_START and README_END), or write it
+    as a stand-alone file when a path is given.
+
+    Inputs:
+        path (str | Path | None):  A stand-alone file to write (None = update the README).
         benchmark (dict | None):   Benchmark results (None = load_benchmark()).
 
     Returns:
         Path: The file written.
+
+    Raises:
+        ToolboxError: When the README has no Appendix C markers.
     """
-    target = Path(path) if path else Path(__file__).resolve().parents[2] / "LANGUAGES.md"
+    if path:
+        target = Path(path)
+        content = languages_markdown(benchmark)
+    else:
+        target = Path(__file__).resolve().parents[2] / "README.md"
+        text = target.read_text(encoding="utf-8")
+        if README_START not in text or README_END not in text:
+            from toolbox.errors import ToolboxError
+            raise ToolboxError("The README has no languages-report markers (Appendix C).")
+        head, rest = text.split(README_START, 1)
+        _old, tail = rest.split(README_END, 1)
+        content = f"{head}{README_START}\n{readme_block(benchmark)}{README_END}{tail}"
     temporary = target.with_suffix(".tmp")
-    temporary.write_text(languages_markdown(benchmark), encoding="utf-8")
+    temporary.write_text(content, encoding="utf-8")
     os.replace(temporary, target)
     return target

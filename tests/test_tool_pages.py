@@ -7,7 +7,9 @@ Tests for the tool pages of the web app and the left panel on every page (no net
     safe reading of values (numbers, lists, matrices, arithmetic, keywords; code and huge powers are never run);
     required fields; the result view; the time limit; search
   - app.py: the top bar has Calculator, Strong password, Roll dice and World clock; the left panel (persona,
-    AI model, settings, account box) is on every page; "Clear chat" only on the Chat page
+    AI model, settings, account box) is on every page; "Clear chat" and the files panel only on the Chat page;
+    no upload of any kind on the tool pages; the Chat page has no password / dice / clock buttons; the app's
+    name विद्यावर्धिनी सखा; the QR code downloads as a PDF
   - app_pages/calculator.py: browse and search, the ready-filled form, Calculate (result, "no AI used",
     history), a wrong input gives a message, physics / chemistry / computer science
   - app_pages/password.py: password, passphrase, PIN and the strength check
@@ -294,6 +296,23 @@ try:
         check(f"{name}: left panel settings", any(t.label == "Remember the conversation" for t in at.sidebar.toggle),
               True)
         check(f"{name}: no chat-only actions", button(at, "Clear chat", "sidebar"), None)
+        check(f"{name}: no files panel in the left panel", len(at.sidebar.get("file_uploader")), 0)
+        if name in ("password", "dice", "clock"):              # the tool pages have no upload at all
+            check(f"{name}: no upload anywhere", len(at.get("file_uploader")), 0)
+        at.session_state["avatar_mode"] = "upload"
+        at.run()
+        check(f"{name}: no avatar picture upload off the Chat page", len(at.get("file_uploader")) == 0 or
+              name == "anuvada", True)
+    check("chat page: files panel", len(chat.sidebar.get("file_uploader")) >= 1, True)
+    check("chat page: password, dice and clock buttons gone",
+          [b.label for b in chat.button if b.label in ("Strong password", "Roll dice", "World clock")], [])
+    import app as web_app
+    from toolbox import APP_NAME
+    check("the app's name", (web_app.APP_TITLE, APP_NAME), ("विद्यावर्धिनी सखा", "विद्यावर्धिनी सखा"))
+    from toolbox import password_generator
+    qr = web_app.qr_pdf(web_app.qr_art_to_png(password_generator.password_qr_code("hello")["terminal"]))
+    check("QR code download is a PDF", qr[:4], b"%PDF")
+    check("broken QR picture still downloads", web_app.qr_pdf(b"not a picture"), b"not a picture")
     source = Path(APP_FILE).read_text(encoding="utf-8")
     for page in ("calculator", "password", "dice", "world_clock"):
         check(f"{page} page in the top bar", f'st.Page("app_pages/{page}.py"' in source, True)

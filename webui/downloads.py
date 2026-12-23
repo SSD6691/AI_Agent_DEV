@@ -5,9 +5,9 @@ The "Download chat" box of the web app, shared by the Chat page (the current cha
 My account -> History (a saved conversation).
 
 What happens in this file:
-  - download_box(chat, key) draws: a format picker (Word, PDF, Excel, PowerPoint, web page, Markdown, text,
-    CSV, JSON, PNG, JPEG), a "Leave out generated passwords and PINs" checkbox (ticked by default),
-    a "Prepare file" button and, once prepared, the download button.
+  - download_box(chat, key) draws: a "Leave out generated passwords and PINs" checkbox (ticked by default),
+    a "Prepare PDF" button and, once prepared, the download button. Downloads in the web app are always PDF
+    (every script shaped by HarfBuzz); the terminal assistant still offers all 11 formats of chat_export.
   - The file is built by toolbox/chat_export.py only when "Prepare file" is pressed (building a PDF or
     pictures on every page refresh would slow the app down). A prepared file is kept for that exact
     chat, format and checkbox; any change asks to prepare again.
@@ -19,6 +19,8 @@ import hashlib
 import streamlit as st
 
 from toolbox import ToolboxError, chat_export
+
+WEB_FORMAT = "pdf"                       # the only download format in the web app
 
 
 def _signature(chat, fmt, hide):
@@ -40,7 +42,7 @@ def _signature(chat, fmt, hide):
 
 def download_box(chat, key):
     """
-    Draw the download controls for a chat.
+    Draw the download controls for a chat (always a PDF).
 
     Inputs:
         chat (dict): A chat from chat_export.make_chat().
@@ -52,15 +54,14 @@ def download_box(chat, key):
     if not chat.get("messages"):
         st.caption("Nothing to download yet.")
         return
-    formats = list(chat_export.FORMATS)
-    fmt = st.selectbox("Format", formats, format_func=lambda f: chat_export.FORMATS[f][0], key=f"{key}_export_fmt")
+    fmt = WEB_FORMAT
     hide = st.checkbox("Leave out generated passwords and PINs", value=True, key=f"{key}_export_hide",
                        help="Answers with a generated password, PIN or Wi-Fi QR code are replaced by a short note.")
     signature = _signature(chat, fmt, hide)
     store = f"{key}_export_file"
-    if st.button("Prepare file", icon=":material/description:", key=f"{key}_export_go"):
+    if st.button("Prepare PDF", icon=":material/picture_as_pdf:", key=f"{key}_export_go"):
         try:
-            with st.spinner("Preparing the file…"):
+            with st.spinner("Preparing the PDF…"):
                 data, name, mime = chat_export.export(chat, fmt, hide_secrets=hide)
             st.session_state[store] = {"signature": signature, "data": data, "name": name, "mime": mime}
         except ToolboxError as error:
@@ -75,4 +76,4 @@ def download_box(chat, key):
                            mime=ready["mime"], icon=":material/download:", key=f"{key}_export_dl",
                            type="primary")
     elif ready:
-        st.caption("The chat or the choice changed – press **Prepare file** again.")
+        st.caption("The chat or the choice changed – press **Prepare PDF** again.")

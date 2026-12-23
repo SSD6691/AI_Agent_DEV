@@ -232,7 +232,7 @@ def theme_keys():
     Returns:
         list[str]: The keys.
     """
-    return [key for key in THEMES if not key.startswith(("hero_", "vedic_"))]
+    return [key for key in THEMES if not key.startswith(("hero_", "vedic_", "tool_"))]
 
 
 def get_theme(key):
@@ -251,6 +251,12 @@ def get_theme(key):
         try:                                            # the Vedic dusk look lives in toolbox/vedic_theme.py
             from toolbox import vedic_theme
             vedic_theme.register()
+        except Exception:
+            pass
+    if isinstance(key, str) and key.startswith("tool_") and key not in THEMES:
+        try:                                            # the tool pages' looks live in toolbox/page_themes.py
+            from toolbox import page_themes
+            page_themes.register()
         except Exception:
             pass
     if isinstance(key, str) and key.startswith("hero_") and key not in THEMES:

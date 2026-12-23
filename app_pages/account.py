@@ -12,6 +12,9 @@ Tabs:
     Password     - change the password (or set one for accounts made with Google / codes).
     History      - earlier conversations (read-only) and generated items (metadata only - a
                    generated password, PIN or QR code itself is never stored).
+    Answers      - every answer on every page (Chat, अनुवाद, Calculator, Strong password, Roll dice, World
+                   clock) from database.page_results: the question, the answer, who answered it (rules, a
+                   saved answer, OpenAI, Ollama ...), the latency and the input / output / total tokens.
 
 Data comes from toolbox/database.py and toolbox/quotas.py. This file is run by st.navigation
 (app.py) as a page script; it calls render() at the end.
@@ -20,7 +23,7 @@ Data comes from toolbox/database.py and toolbox/quotas.py. This file is run by s
 import streamlit as st
 
 from toolbox import ToolboxError, auth, chat_export, database, formatting, quotas
-from webui import downloads, session
+from webui import downloads, history, session
 
 
 def _when(value):
@@ -217,6 +220,41 @@ def history_tab(user):
                      alt="Generated passwords, PINs and codes: kind, length and strength only")
 
 
+def answers_tab(user):
+    """
+    Every answer the visitor got on every page: totals, a page filter and the table.
+
+    Inputs:
+        user (dict): The signed-in user.
+
+    Returns:
+        None.
+    """
+    pages = ["all", *database.PAGES]
+    chosen = st.pills("Page", pages, format_func=lambda p: "All pages" if p == "all" else history.PAGE_LABELS[p],
+                      key="answers_page", default="all") or "all"
+    summary = [row for row in database.page_results_summary(user_id=user["id"])
+               if chosen == "all" or row["page"] == chosen]
+    answers = sum(row["answers"] for row in summary)
+    if not answers:
+        st.caption("No answers saved yet – they appear here as you use the pages.")
+        return
+    by_rules = sum(row["answers"] for row in summary if row["layer"] in ("rules", "cache", "saved", "command", "tool"))
+    timed = [(row["avg_latency_ms"], row["answers"]) for row in summary if row["avg_latency_ms"] is not None]
+    average = sum(ms * n for ms, n in timed) / max(sum(n for _, n in timed), 1) if timed else None
+    row = st.container(horizontal=True)
+    row.metric("Answers", f"{answers:,}", border=True)
+    row.metric("Without AI", f"{by_rules / answers:.0%}", border=True,
+               help="Answered by the rules, a saved answer, a tool or a quick command - no tokens used.")
+    row.metric("Average time", f"{average / 1000:.2f} s" if average is not None else "–", border=True)
+    row.metric("Tokens", f"{sum(r['total_tokens'] for r in summary):,}", border=True,
+               help=f"{sum(r['input_tokens'] for r in summary):,} input · {sum(r['output_tokens'] for r in summary):,} "
+                    "output")
+    rows = database.list_page_results(user_id=user["id"], page=None if chosen == "all" else chosen, limit=200)
+    st.dataframe(history.rows_for_table(rows), hide_index=True, width="stretch",
+                 alt="Your answers on every page: question, answer, who answered, latency and tokens")
+
+
 def render():
     """
     Draw the My account page.
@@ -232,8 +270,8 @@ def render():
     if not user:
         st.stop()
     st.title("My account")
-    tabs = st.tabs(["Tokens", "Profile", "Password", "History"])
-    parts = (tokens_tab, profile_tab, password_tab, history_tab)
+    tabs = st.tabs(["Tokens", "Profile", "Password", "History", "Answers"])
+    parts = (tokens_tab, profile_tab, password_tab, history_tab, answers_tab)
     for tab, part in zip(tabs, parts):
         with tab:
             try:

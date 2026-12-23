@@ -3,7 +3,7 @@ tests/test_indictrans.py
 
 Tests for the optional offline translator IndicTrans2 (toolbox/indictrans.py), the engine choice in the
 translator (toolbox/translator.py: auto / ai / indictrans, the "via English" route, quality badges), the
-language report (toolbox/languages/report.py: chrF, badges, script share, LANGUAGES.md) and their commands and
+language report (toolbox/languages/report.py: chrF, badges, script share, the README's Appendix C) and their commands and
 pages:
   - language codes and directions (English <-> Indian, Indian <-> Indian, unsupported pairs)
   - sentence splitting with each script's full stops and line breaks
@@ -13,7 +13,7 @@ pages:
   - status and model downloads with a stand-in downloader (ok, skipped, refused access explained, unknown)
   - engine plans: cloud available, OpenAI missing or forced local, IndicTrans2 ready or not, the pivot route
   - translate(engine="indictrans") without any AI client, translate via English with a stand-in AI
-  - chrF, badges, script share, LANGUAGES.md in sync with the saved benchmark
+  - chrF, badges, script share, the README's Appendix C in sync with the saved benchmark
   - /engines, --offline / --engine=, Admin → Translation engines, the engine switch on the Anuvāda page
 
 Everything runs offline with stand-ins: no model, no network, no tokens.
@@ -324,8 +324,12 @@ try:
     check("badges", [report.badge(x) for x in (90, 55, 54.9, 40, 10)], ["good", "good", "fair", "fair", "weak"])
     check("script share", (report.script_share("नमस्ते दोस्त", "hindi"), report.script_share("hello", "hindi"),
                            report.script_share("১২৩", "assamese")), (1.0, 0.0, 1.0))
-    document = (Path(PROJECT_ROOT) / "LANGUAGES.md").read_text(encoding="utf-8")
-    check("LANGUAGES.md matches the saved benchmark", document == report.languages_markdown(), True)
+    readme = (Path(PROJECT_ROOT) / "README.md").read_text(encoding="utf-8")
+    block = readme.split(report.README_START, 1)[1].split(report.README_END, 1)[0].lstrip("\n")
+    check("README Appendix C matches the saved benchmark", block == report.readme_block(), True)
+    standalone = Path(tempfile.mkdtemp()) / "languages.md"
+    check("a stand-alone report can still be written", report.write_languages_markdown(standalone).read_text(
+        encoding="utf-8") == report.languages_markdown(), True)
     check("report without a benchmark", "Not measured yet" in report.languages_markdown({}), True)
 
     # ---------------- commands ----------------

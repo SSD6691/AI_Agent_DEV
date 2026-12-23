@@ -17,7 +17,7 @@ This file is run by st.navigation (app.py) as a page script; it calls render() a
 
 import streamlit as st
 
-from toolbox import ToolboxError, auth, avatar, mailer
+from toolbox import APP_NAME, ToolboxError, auth, avatar, mailer
 from webui import session
 
 
@@ -247,7 +247,7 @@ def render():
     ss = st.session_state
     session.apply_look()
     picture = avatar.avatar_data_uri(avatar.make_avatar(theme=session.current_theme(), expression="happy", size=200))
-    st.markdown(f'<div class="hero"><img src="{picture}" alt=""><div><h1>Assistant 5</h1>'
+    st.markdown(f'<div class="hero"><img src="{picture}" alt=""><div><h1>{APP_NAME}</h1>'
                 '<div class="sub">Sign in to chat with your AI assistant – maths, time, passwords, your files '
                 'and more.</div></div></div>', unsafe_allow_html=True)
     if ss.get("flash"):

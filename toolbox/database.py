@@ -23,7 +23,9 @@ Tables (see TABLES below for every column):
     learned_tools, audit_log, app_settings (admin choices such as the default AI model), translations (who
     translated what, between which languages, with which engine), literature_queries ("Ask the Rishi about
     this work"), translation_cache (AI and IndicTrans2 answers kept, so the same text always gives the same
-    translation), translation_memory (translations a visitor approved on the अनुवाद page), schema_version
+    translation), translation_memory (translations a visitor approved on the अनुवाद page), page_results (every
+    answer on every page - Chat, अनुवाद, Calculator, Strong password, Roll dice, World clock - with who answered
+    it, the latency and the input / output / total tokens), schema_version
 
 Rules:
     - Every write runs in a transaction. Token usage and the quota deduction are ONE
@@ -49,6 +51,7 @@ What this file provides (all functions take an optional `engine`; default = get_
     generated:      add_generated_item, list_generated_items
     learned tools:  upsert_learned_tool, list_learned_tools
     audit:          audit, list_audit
+    page answers:   record_page_result, list_page_results, page_results_summary
     helpers:        normalise_email, owner_account
 
 All functions raise ToolboxError with a clear message on invalid input or database errors.
@@ -72,9 +75,10 @@ except ImportError:                       # pragma: no cover - a project require
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SQLITE_PATH = PROJECT_ROOT / "data" / "assistant5.db"
-SCHEMA_VERSION = 4                        # 2: preferred AI model per account + app_settings
+SCHEMA_VERSION = 5                        # 2: preferred AI model per account + app_settings
                                           # 3: translations, literature_queries, users.preferred_languages
                                           # 4: translation_cache, translation_memory (rules-first translation)
+                                          # 5: page_results (every answer on every page: layer, latency, tokens)
 DEFAULT_QUOTA = 100_000                   # tokens for a new account (DEFAULT_TOKEN_QUOTA overrides)
 MAX_TEXT = 200_000                        # longest text stored in one column (messages, extracted text)
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+\-']+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
@@ -338,6 +342,27 @@ if SQLALCHEMY_AVAILABLE:
         sa.Column("target_text", sa.Text, nullable=False),
         sa.Column("at", TS, nullable=False),
         sa.UniqueConstraint("source", "target", "match_key", name="translation_memory_pair"))
+
+    page_results = sa.Table(
+        "page_results", metadata,
+        sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+        sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True),
+        sa.Column("page", sa.String(16), nullable=False, index=True),    # chat | anuvada | calculator | password ...
+        sa.Column("conversation_id", sa.Integer, sa.ForeignKey("conversations.id", ondelete="SET NULL")),
+        sa.Column("item", sa.Integer, nullable=False, default=0),         # question number in a batch (1, 2 ...)
+        sa.Column("input_text", sa.Text, nullable=False),
+        sa.Column("output_text", sa.Text, nullable=False),
+        sa.Column("details", sa.JSON),                                    # subject, languages, calculator ...
+        sa.Column("layer", sa.String(16), nullable=False),                # rules | cache | openai | ollama | ...
+        sa.Column("provider", sa.String(40)),
+        sa.Column("model", sa.String(80)),
+        sa.Column("latency_ms", sa.Integer),                              # the whole answer
+        sa.Column("ai_latency_ms", sa.Integer),                           # time spent waiting for the AI
+        sa.Column("input_tokens", sa.Integer, nullable=False, default=0),
+        sa.Column("output_tokens", sa.Integer, nullable=False, default=0),
+        sa.Column("total_tokens", sa.Integer, nullable=False, default=0),
+        sa.Column("ok", sa.Boolean, nullable=False, default=True),
+        sa.Column("at", TS, nullable=False, index=True))
 
     TABLES = {table.name: table for table in metadata.sorted_tables}
 
@@ -2391,3 +2416,134 @@ def list_translation_memory(limit=100, engine=None):
     """
     query = sa.select(translation_memory).order_by(translation_memory.c.id.desc()).limit(_int(limit, "limit", 1))
     return _run(engine, lambda c: _rows(c.execute(query)))
+
+
+
+# ---------------------------------------------------------------------------
+# Every answer on every page (schema 5)
+# ---------------------------------------------------------------------------
+PAGES = ("chat", "anuvada", "calculator", "password", "dice", "clock")
+LAYERS = ("rules", "cache", "saved", "openai", "ollama", "server", "indictrans", "ai", "tool", "command", "error")
+
+
+def record_page_result(user_id, page, input_text, output_text, layer="rules", provider=None, model=None,
+                       latency_ms=None, ai_latency_ms=None, input_tokens=0, output_tokens=0, total_tokens=None,
+                       ok=True, conversation_id=None, item=0, details=None, engine=None):
+    """
+    Record one answer given on a page of the web app (or in the terminal chat).
+
+    Inputs:
+        user_id (int):                The user.
+        page (str):                   One of PAGES ("chat", "anuvada", "calculator", "password", "dice", "clock").
+        input_text (str):             What the visitor asked or typed (a generated secret is never passed here).
+        output_text (str):            The answer as shown (cut to MAX_STORED_TEXT).
+        layer (str):                  Who answered, one of LAYERS (unknown names are stored as "ai").
+        provider (str | None):        The AI provider ("openai", "ollama") when an AI answered.
+        model (str | None):           The model.
+        latency_ms (int | None):      How long the whole answer took.
+        ai_latency_ms (int | None):   How long the AI calls took (0 or None for rules).
+        input_tokens (int):           Prompt tokens.
+        output_tokens (int):          Completion tokens.
+        total_tokens (int | None):    Total (None = input + output).
+        ok (bool):                    False for an answer that failed.
+        conversation_id (int | None): The chat conversation, when there is one.
+        item (int):                   The question's number in a batch (0 = a single question).
+        details (dict | None):        Small extra facts (subject, languages, calculator name ...).
+        engine (Engine | None):       Database engine.
+
+    Returns:
+        int: The new row's id.
+
+    Raises:
+        ToolboxError: For an unknown page, a missing user or negative numbers.
+    """
+    if page not in PAGES:
+        raise ToolboxError(f"Unknown page '{page}'. Use one of: {', '.join(PAGES)}.")
+    input_tokens = _int(int(input_tokens or 0), "input_tokens")
+    output_tokens = _int(int(output_tokens or 0), "output_tokens")
+    total = _int(int(total_tokens if total_tokens is not None else input_tokens + output_tokens), "total_tokens")
+    try:
+        extra = json.loads(json.dumps(details, default=str)) if details else None
+    except (TypeError, ValueError):                    # odd details are kept as text
+        extra = {"details": str(details)[:2000]}
+    values = {"user_id": _int(user_id, "user_id", 1), "page": page,
+              "conversation_id": conversation_id, "item": _int(int(item or 0), "item"),
+              "input_text": _text(input_text, MAX_STORED_TEXT) or "", "output_text": _text(output_text, MAX_STORED_TEXT) or "",
+              "details": extra, "layer": layer if layer in LAYERS else "ai", "provider": _text(provider, 40) or None,
+              "model": _text(model, 80) or None,
+              "latency_ms": _int(int(latency_ms), "latency_ms") if latency_ms is not None else None,
+              "ai_latency_ms": _int(int(ai_latency_ms), "ai_latency_ms") if ai_latency_ms is not None else None,
+              "input_tokens": input_tokens, "output_tokens": output_tokens, "total_tokens": total, "ok": bool(ok),
+              "at": _now()}
+    return _run(engine, lambda c: c.execute(page_results.insert().values(**values)).inserted_primary_key[0])
+
+
+def list_page_results(user_id=None, page=None, limit=100, engine=None):
+    """
+    Recent answers, newest first.
+
+    Inputs:
+        user_id (int | None):   Only this user's (None = everyone's, for admins).
+        page (str | None):      Only this page (None = all pages).
+        limit (int):            Most rows.
+        engine (Engine | None): Database engine.
+
+    Returns:
+        list[dict]: Rows (every column of page_results).
+    """
+    query = sa.select(page_results)
+    if user_id is not None:
+        query = query.where(page_results.c.user_id == _int(user_id, "user_id", 1))
+    if page:
+        query = query.where(page_results.c.page == str(page))
+    query = query.order_by(page_results.c.id.desc()).limit(_int(limit, "limit", 1))
+    return _run(engine, lambda c: _rows(c.execute(query)))
+
+
+def page_results_summary(user_id=None, since=None, engine=None):
+    """
+    Answers per page and per layer: how many, how fast, how many tokens.
+
+    Inputs:
+        user_id (int | None):        Only this user's (None = everyone's).
+        since (datetime | None):     Only answers from this time on.
+        engine (Engine | None):      Database engine.
+
+    Returns:
+        list[dict]: {"page", "layer", "answers", "failed", "avg_latency_ms", "input_tokens", "output_tokens",
+                     "total_tokens"}, sorted by page then layer.
+    """
+    query = sa.select(page_results.c.page, page_results.c.layer, sa.func.count().label("answers"),
+                      sa.func.sum(sa.case((page_results.c.ok.is_(False), 1), else_=0)).label("failed"),
+                      sa.func.avg(page_results.c.latency_ms).label("avg_latency_ms"),
+                      sa.func.sum(page_results.c.input_tokens).label("input_tokens"),
+                      sa.func.sum(page_results.c.output_tokens).label("output_tokens"),
+                      sa.func.sum(page_results.c.total_tokens).label("total_tokens"))
+    if user_id is not None:
+        query = query.where(page_results.c.user_id == _int(user_id, "user_id", 1))
+    if since is not None:
+        query = query.where(page_results.c.at >= since)
+    query = query.group_by(page_results.c.page, page_results.c.layer).order_by(page_results.c.page,
+                                                                                page_results.c.layer)
+
+    def work(connection):
+        """
+        Run the summary and tidy the numbers.
+
+        Inputs:
+            connection: The open transaction.
+
+        Returns:
+            list[dict]: The rows.
+        """
+        out = []
+        for row in connection.execute(query):
+            data = dict(row._mapping)
+            average = data["avg_latency_ms"]
+            data["avg_latency_ms"] = int(round(float(average))) if average is not None else None
+            for key in ("answers", "failed", "input_tokens", "output_tokens", "total_tokens"):
+                data[key] = int(data[key] or 0)
+            out.append(data)
+        return out
+
+    return _run(engine, work)
