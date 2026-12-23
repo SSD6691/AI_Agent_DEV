@@ -1,0 +1,869 @@
+{
+ "_about": "Common Sanskrit words with short English meanings, written for this project (SLP1 keys; roots as root:<root>). Used before the dictionaries and when they are not built.",
+ "sanskrit": {
+  "Darma": [
+   "duty, righteousness, law (dharma)",
+   "m."
+  ],
+  "satya": [
+   "truth; true",
+   "n./adj."
+  ],
+  "karman": [
+   "action, deed, work",
+   "n."
+  ],
+  "Pala": [
+   "fruit, result",
+   "n."
+  ],
+  "aDikAra": [
+   "right, authority",
+   "m."
+  ],
+  "yoga": [
+   "yoga, union, discipline",
+   "m."
+  ],
+  "kOSala": [
+   "skill",
+   "n."
+  ],
+  "jYAna": [
+   "knowledge",
+   "n."
+  ],
+  "vidyA": [
+   "knowledge, learning",
+   "f."
+  ],
+  "vinaya": [
+   "humility, modesty, good conduct",
+   "m."
+  ],
+  "Atman": [
+   "the self, soul",
+   "m."
+  ],
+  "brahman": [
+   "Brahman, the absolute",
+   "n."
+  ],
+  "tattva": [
+   "truth, reality, essence",
+   "n."
+  ],
+  "sat": [
+   "the real, being; good",
+   "adj./n."
+  ],
+  "asat": [
+   "the unreal, non-being; bad",
+   "adj./n."
+  ],
+  "tamas": [
+   "darkness",
+   "n."
+  ],
+  "jyotis": [
+   "light",
+   "n."
+  ],
+  "mftyu": [
+   "death",
+   "m."
+  ],
+  "amfta": [
+   "immortality, nectar",
+   "n."
+  ],
+  "SAnti": [
+   "peace",
+   "f."
+  ],
+  "ahiMsA": [
+   "non-violence",
+   "f."
+  ],
+  "parama": [
+   "highest, supreme",
+   "adj."
+  ],
+  "vasuDA": [
+   "the earth",
+   "f."
+  ],
+  "kuwumbaka": [
+   "family, household",
+   "n."
+  ],
+  "sarva": [
+   "all, every",
+   "pron."
+  ],
+  "suKin": [
+   "happy",
+   "adj."
+  ],
+  "nirAmaya": [
+   "free from illness, healthy",
+   "adj."
+  ],
+  "Badra": [
+   "good, auspicious; good things",
+   "adj./n."
+  ],
+  "duHKa": [
+   "sorrow, suffering",
+   "n."
+  ],
+  "BAga": [
+   "share, part",
+   "m."
+  ],
+  "Bagin": [
+   "having a share in",
+   "adj."
+  ],
+  "deva": [
+   "god, deity",
+   "m."
+  ],
+  "devI": [
+   "goddess",
+   "f."
+  ],
+  "mAtf": [
+   "mother",
+   "f."
+  ],
+  "pitf": [
+   "father",
+   "m."
+  ],
+  "AcArya": [
+   "teacher",
+   "m."
+  ],
+  "atiTi": [
+   "guest",
+   "m."
+  ],
+  "guru": [
+   "teacher; heavy",
+   "m./adj."
+  ],
+  "rAma": [
+   "Rāma (a name); pleasing",
+   "m."
+  ],
+  "sItA": [
+   "Sītā (a name)",
+   "f."
+  ],
+  "kfzRa": [
+   "Kṛṣṇa (a name); dark",
+   "m."
+  ],
+  "arjuna": [
+   "Arjuna (a name)",
+   "m."
+  ],
+  "BArata": [
+   "descendant of Bharata (Arjuna); India",
+   "m."
+  ],
+  "Darmakzetra": [
+   "field of dharma (Kurukṣetra)",
+   "n."
+  ],
+  "kurukzetra": [
+   "Kurukṣetra, the field of the Kurus",
+   "n."
+  ],
+  "yuyutsu": [
+   "eager to fight",
+   "adj."
+  ],
+  "samaveta": [
+   "assembled, gathered",
+   "adj."
+  ],
+  "mAmaka": [
+   "my, mine",
+   "adj."
+  ],
+  "pARqava": [
+   "son of Pāṇḍu",
+   "m."
+  ],
+  "glAni": [
+   "decline, weakness",
+   "f."
+  ],
+  "aByutTAna": [
+   "rise",
+   "n."
+  ],
+  "aDarma": [
+   "unrighteousness",
+   "m."
+  ],
+  "saNga": [
+   "attachment",
+   "m."
+  ],
+  "akarman": [
+   "inaction",
+   "n."
+  ],
+  "hetu": [
+   "cause, motive",
+   "m."
+  ],
+  "karmaPala": [
+   "fruit of action",
+   "n."
+  ],
+  "jala": [
+   "water",
+   "n."
+  ],
+  "agni": [
+   "fire",
+   "m."
+  ],
+  "vAyu": [
+   "wind, air",
+   "m."
+  ],
+  "sUrya": [
+   "sun",
+   "m."
+  ],
+  "candra": [
+   "moon",
+   "m."
+  ],
+  "pfTivI": [
+   "earth",
+   "f."
+  ],
+  "vana": [
+   "forest",
+   "n."
+  ],
+  "nagara": [
+   "city",
+   "n."
+  ],
+  "gfha": [
+   "house",
+   "n."
+  ],
+  "grAma": [
+   "village",
+   "m."
+  ],
+  "nadI": [
+   "river",
+   "f."
+  ],
+  "vfkza": [
+   "tree",
+   "m."
+  ],
+  "puzpa": [
+   "flower",
+   "n."
+  ],
+  "puruza": [
+   "person, man; the cosmic person",
+   "m."
+  ],
+  "nara": [
+   "man",
+   "m."
+  ],
+  "nArI": [
+   "woman",
+   "f."
+  ],
+  "bAla": [
+   "child, boy",
+   "m."
+  ],
+  "putra": [
+   "son",
+   "m."
+  ],
+  "putrI": [
+   "daughter",
+   "f."
+  ],
+  "mitra": [
+   "friend",
+   "m./n."
+  ],
+  "Satru": [
+   "enemy",
+   "m."
+  ],
+  "rAjan": [
+   "king",
+   "m."
+  ],
+  "loka": [
+   "world, people",
+   "m."
+  ],
+  "jagat": [
+   "world",
+   "n."
+  ],
+  "jIvana": [
+   "life",
+   "n."
+  ],
+  "sukha": [
+   "happiness",
+   "n."
+  ],
+  "suKa": [
+   "happiness",
+   "n."
+  ],
+  "prema": [
+   "love",
+   "n."
+  ],
+  "Bakti": [
+   "devotion",
+   "f."
+  ],
+  "SraddhA": [
+   "faith",
+   "f."
+  ],
+  "manas": [
+   "mind",
+   "n."
+  ],
+  "buddhi": [
+   "intellect",
+   "f."
+  ],
+  "buDi": [
+   "intellect",
+   "f."
+  ],
+  "Di": [
+   "thought, mind",
+   "f."
+  ],
+  "vAc": [
+   "speech",
+   "f."
+  ],
+  "nAman": [
+   "name",
+   "n."
+  ],
+  "rUpa": [
+   "form",
+   "n."
+  ],
+  "kAla": [
+   "time",
+   "m."
+  ],
+  "dina": [
+   "day",
+   "n."
+  ],
+  "rAtri": [
+   "night",
+   "f."
+  ],
+  "Subha": [
+   "auspicious, good",
+   "adj."
+  ],
+  "SuBa": [
+   "auspicious, good",
+   "adj."
+  ],
+  "maNgala": [
+   "auspicious; welfare",
+   "adj./n."
+  ],
+  "sundara": [
+   "beautiful",
+   "adj."
+  ],
+  "mahat": [
+   "great",
+   "adj."
+  ],
+  "alpa": [
+   "small, little",
+   "adj."
+  ],
+  "nava": [
+   "new",
+   "adj."
+  ],
+  "purAtana": [
+   "old, ancient",
+   "adj."
+  ],
+  "tad": [
+   "that; he, she, it",
+   "pron."
+  ],
+  "idam": [
+   "this",
+   "pron."
+  ],
+  "yad": [
+   "which, who",
+   "pron."
+  ],
+  "kim": [
+   "what?",
+   "pron."
+  ],
+  "asmad": [
+   "I, we",
+   "pron."
+  ],
+  "yuzmad": [
+   "you",
+   "pron."
+  ],
+  "aham": [
+   "I",
+   "pron."
+  ],
+  "tvam": [
+   "you",
+   "pron."
+  ],
+  "mad": [
+   "I, me",
+   "pron."
+  ],
+  "tvad": [
+   "you",
+   "pron."
+  ],
+  "eva": [
+   "only, indeed",
+   "ind."
+  ],
+  "ca": [
+   "and",
+   "ind."
+  ],
+  "na": [
+   "not",
+   "ind."
+  ],
+  "mA": [
+   "do not (prohibition)",
+   "ind."
+  ],
+  "hi": [
+   "for, indeed",
+   "ind."
+  ],
+  "api": [
+   "also, even",
+   "ind."
+  ],
+  "iti": [
+   "thus (marks a quotation)",
+   "ind."
+  ],
+  "yadA": [
+   "when",
+   "ind."
+  ],
+  "tadA": [
+   "then",
+   "ind."
+  ],
+  "kadA": [
+   "when?",
+   "ind."
+  ],
+  "kadAcana": [
+   "ever, at any time (with na: never)",
+   "ind."
+  ],
+  "saha": [
+   "together with",
+   "ind."
+  ],
+  "tu": [
+   "but",
+   "ind."
+  ],
+  "vA": [
+   "or",
+   "ind."
+  ],
+  "atra": [
+   "here",
+   "ind."
+  ],
+  "tatra": [
+   "there",
+   "ind."
+  ],
+  "sarvadA": [
+   "always",
+   "ind."
+  ],
+  "punar": [
+   "again",
+   "ind."
+  ],
+  "om": [
+   "Om, the sacred syllable",
+   "ind."
+  ],
+  "Buvas": [
+   "the sky (the second world)",
+   "ind."
+  ],
+  "svar": [
+   "heaven (the third world)",
+   "ind."
+  ],
+  "savitf": [
+   "Savitṛ, the sun as the impeller",
+   "m."
+  ],
+  "vareRya": [
+   "excellent, to be chosen",
+   "adj."
+  ],
+  "Barga": [
+   "radiance, splendour",
+   "m."
+  ],
+  "Bargas": [
+   "radiance, splendour",
+   "n."
+  ],
+  "root:gam": [
+   "to go",
+   "√"
+  ],
+  "root:as": [
+   "to be",
+   "√"
+  ],
+  "root:BU": [
+   "to be, become",
+   "√"
+  ],
+  "root:kf": [
+   "to do, make",
+   "√"
+  ],
+  "root:dA": [
+   "to give",
+   "√"
+  ],
+  "root:ji": [
+   "to win, conquer",
+   "√"
+  ],
+  "root:rakz": [
+   "to protect",
+   "√"
+  ],
+  "root:paS": [
+   "to see",
+   "√"
+  ],
+  "root:dfS": [
+   "to see",
+   "√"
+  ],
+  "root:vac": [
+   "to speak",
+   "√"
+  ],
+  "root:vad": [
+   "to speak, say",
+   "√"
+  ],
+  "root:Sru": [
+   "to hear",
+   "√"
+  ],
+  "root:jYA": [
+   "to know",
+   "√"
+  ],
+  "root:vid": [
+   "to know",
+   "√"
+  ],
+  "root:labh": [
+   "to obtain",
+   "√"
+  ],
+  "root:laB": [
+   "to obtain",
+   "√"
+  ],
+  "root:sfj": [
+   "to create, release",
+   "√"
+  ],
+  "root:sTA": [
+   "to stand",
+   "√"
+  ],
+  "root:pA": [
+   "to drink; to protect",
+   "√"
+  ],
+  "root:av": [
+   "to protect",
+   "√"
+  ],
+  "root:Buj": [
+   "to enjoy, eat; to nourish",
+   "√"
+  ],
+  "root:DyE": [
+   "to meditate",
+   "√"
+  ],
+  "root:prer": [
+   "to inspire, urge",
+   "√"
+  ],
+  "root:cud": [
+   "to urge, inspire",
+   "√"
+  ],
+  "root:likh": [
+   "to write",
+   "√"
+  ],
+  "root:paW": [
+   "to read, recite",
+   "√"
+  ],
+  "root:ram": [
+   "to delight",
+   "√"
+  ],
+  "root:nI": [
+   "to lead",
+   "√"
+  ],
+  "root:yuj": [
+   "to join",
+   "√"
+  ],
+  "root:Kad": [
+   "to eat",
+   "√"
+  ],
+  "root:Bakz": [
+   "to eat",
+   "√"
+  ],
+  "root:pac": [
+   "to cook",
+   "√"
+  ],
+  "root:car": [
+   "to move, wander, behave",
+   "√"
+  ],
+  "root:jIv": [
+   "to live",
+   "√"
+  ],
+  "root:mf": [
+   "to die",
+   "√"
+  ],
+  "root:jan": [
+   "to be born",
+   "√"
+  ],
+  "root:i": [
+   "to go",
+   "√"
+  ],
+  "root:yA": [
+   "to go",
+   "√"
+  ],
+  "root:A-gam": [
+   "to come",
+   "√"
+  ],
+  "root:smf": [
+   "to remember",
+   "√"
+  ],
+  "root:cint": [
+   "to think",
+   "√"
+  ],
+  "root:man": [
+   "to think",
+   "√"
+  ],
+  "root:iz": [
+   "to wish",
+   "√"
+  ],
+  "root:kam": [
+   "to desire",
+   "√"
+  ],
+  "root:hf": [
+   "to take, carry away",
+   "√"
+  ],
+  "root:Bf": [
+   "to bear, carry",
+   "√"
+  ],
+  "root:DA": [
+   "to place, put",
+   "√"
+  ],
+  "root:Dfz": [
+   "to dare",
+   "√"
+  ],
+  "root:tF": [
+   "to cross",
+   "√"
+  ],
+  "root:Bid": [
+   "to split",
+   "√"
+  ],
+  "root:Cid": [
+   "to cut",
+   "√"
+  ],
+  "root:han": [
+   "to strike, kill",
+   "√"
+  ],
+  "root:yudh": [
+   "to fight",
+   "√"
+  ],
+  "root:yuD": [
+   "to fight",
+   "√"
+  ],
+  "root:Ap": [
+   "to obtain",
+   "√"
+  ],
+  "root:SAs": [
+   "to teach, rule",
+   "√"
+  ],
+  "root:BA": [
+   "to shine",
+   "√"
+  ],
+  "root:Bas": [
+   "to shine",
+   "√"
+  ],
+  "root:budh": [
+   "to awaken, understand",
+   "√"
+  ],
+  "root:buD": [
+   "to awaken, understand",
+   "√"
+  ],
+  "root:jAgf": [
+   "to be awake",
+   "√"
+  ],
+  "root:svap": [
+   "to sleep",
+   "√"
+  ],
+  "iva": [
+   "like, as if",
+   "ind."
+  ],
+  "evam": [
+   "thus, so",
+   "ind."
+  ],
+  "yaTA": [
+   "as, just as",
+   "ind."
+  ],
+  "taTA": [
+   "so, likewise",
+   "ind."
+  ],
+  "atha": [
+   "now, then",
+   "ind."
+  ],
+  "aTa": [
+   "now, then",
+   "ind."
+  ],
+  "iha": [
+   "here",
+   "ind."
+  ],
+  "adya": [
+   "today",
+   "ind."
+  ],
+  "SvaH": [
+   "tomorrow",
+   "ind."
+  ],
+  "nUnam": [
+   "surely",
+   "ind."
+  ],
+  "BUmi": [
+   "earth, ground",
+   "f."
+  ],
+  "BAzA": [
+   "language, speech",
+   "f."
+  ],
+  "Sabda": [
+   "word, sound",
+   "m."
+  ],
+  "vAkya": [
+   "sentence",
+   "n."
+  ],
+  "artha": [
+   "meaning, purpose, wealth",
+   "m."
+  ]
+ }
+}

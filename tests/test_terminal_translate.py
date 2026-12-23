@@ -279,7 +279,9 @@ try:
           (22, True, True))
     a5.STATE["chain"] = None
     _, result = a5.run_tool("translate_text", {"text": "Hello", "target": "hindi"})
-    check("tool without AI", "needs an AI provider" in result.get("error", ""), True)
+    check("tool without AI", "not configured" in result.get("error", ""), True)
+    _, result = a5.run_tool("translate_text", {"text": "Thank you", "target": "hindi", "source": "english"})
+    check("tool without AI: the rules still answer a known phrase", result["translations"][0]["text"], "धन्यवाद")
     _, result = a5.run_tool("translate_text", {"text": "Hello", "target": "<x>"})
     check("tool error", "error" in result, True)
     for question, wanted in (("Translate good morning to Tamil", True), ("how do I say thank you in Japanese", True),

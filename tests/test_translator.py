@@ -43,6 +43,9 @@ def _find_project_root():
 
 PROJECT_ROOT = _find_project_root()
 
+import os as _os
+_os.environ["ANUVADA_CACHE"] = "off"          # these checks test the translator itself, not the answer cache
+
 import json
 import os
 import re

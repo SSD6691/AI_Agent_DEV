@@ -187,9 +187,10 @@ try:
                                    "assistant5/share_app.py", "assistant5/notebooks/run_on_colab.ipynb"}
           <= set(real_names), True)
     leaked = [n for n in real_names if n.endswith(("/.env", "secrets.toml", ".db", ".key"))
-              or "/data/" in n or "/.venv/" in n or "/Archive/" in n or "__pycache__" in n
+              or n.startswith("assistant5/data/") or "/.venv/" in n or "/Archive/" in n or "__pycache__" in n
               or (n.startswith("assistant5/Input_Files/") and not n.endswith("READ_ME_FIRST.txt"))]
     check("real zip has no secrets or personal files", leaked, [])
+    check("the phrase book is code data and is shared", "assistant5/toolbox/anuvada/data/phrases.json" in real_names, True)
 
     # ---------------- notebooks and app.yaml ----------------
     notebook = json.loads((ROOT / "notebooks" / "run_on_colab.ipynb").read_text(encoding="utf-8"))

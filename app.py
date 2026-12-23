@@ -14,15 +14,22 @@ Pages (st.navigation, top bar):
                                                one-time code, create account (e-mail confirmed with a
                                                code), forgot password, optional "Sign in with Google".
     - Chat           (this file, chat_page)   - the assistant itself (described below).
-    - Chat sidebar "🧠 AI model" (webui/models.py): Automatic / OpenAI / Ollama and the model, with
-                                               prices, sizes and GPU fit; admins download local models.
-    - Anuvāda        (app_pages/translate.py) - translation between the 22 Indian languages, English and world
-                                               languages, language detection and script conversion, in the
-                                               Vedic look (dawn / dusk).
+    - अनुवाद          (app_pages/translate.py) - Translate and Script converter (21 Indian languages - Urdu is not
+                                               offered there -, English and world languages), in the Vedic look
+                                               (dawn / dusk); the name is shown in Devanagari only.
+    - Calculator     (app_pages/calculator.py) - every maths, physics, chemistry and computer-science calculator
+                                               (primary school -> PhD) with an automatic form; no AI.
+    - Strong password (app_pages/password.py) - passwords, passphrases, PINs and a strength check; no AI.
+    - Roll dice      (app_pages/dice.py)      - any dice, with the total and the chances.
+    - World clock    (app_pages/world_clock.py) - the time in chosen cities and a time-zone converter.
     - My account     (app_pages/account.py)   - token allowance and usage, renewal requests,
                                                profile and look preferences, password, history.
     - Admin          (app_pages/admin.py)     - admins only: usage dashboard, renewal approvals,
                                                user management, audit log, e-mail status.
+
+The left panel (render_sidebar) is drawn by main() on EVERY page for signed-in visitors: persona, files,
+"🧠 AI model" (webui/models.py: Automatic / OpenAI / Ollama, prices, sizes, GPU fit, admin downloads),
+settings and the account box. "Clear chat" and "Download chat" appear on the Chat page only.
 
 What a signed-in user can do in the chat:
     - Ask direct questions (no files needed): maths, world time, passwords, PINs, QR codes,
@@ -923,9 +930,7 @@ def handle_command_message(text):
         if word == "/learn":
             start_learning(text.partition(" ")[2].strip() or None)
             return
-        if word in ("/translate", "/tr"):
-            if ss.chain is None:
-                raise a5.CommandError("The AI is not configured on this server.")
+        if word in ("/translate", "/tr"):           # no AI: the rules may still answer (known verses, phrases)
             add_reply(run_engine(a5.translate_command, ss.chain, text, True))
             return
         if word == "/rishi":
@@ -1113,12 +1118,14 @@ def render_learning_card():
 # ---------------------------------------------------------------------------
 # Page parts
 # ---------------------------------------------------------------------------
-def render_sidebar(secrets):
+def render_sidebar(secrets, chat=True):
     """
-    Draw the sidebar: persona and avatar, files, settings, AI status, usage, session actions, admin.
+    Draw the left panel: persona and avatar, files, AI model, settings, AI status, usage and - on the Chat page -
+    the session actions. main() calls it on every page, so the panel is the same everywhere.
 
     Inputs:
         secrets (dict): From load_secrets().
+        chat (bool):    True on the Chat page: also show "Clear chat" and "Download chat".
 
     Returns:
         None.
@@ -1243,6 +1250,8 @@ def render_sidebar(secrets):
         else:
             st.caption("🤖 No AI configured – quick commands still work.")
 
+        if not chat:                              # the chat's own actions belong on the Chat page
+            return
         st.markdown("### 🧹 Session")
         if st.button("Clear chat"):
             ss.messages, ss.history = [], [{"role": "system", "content": ""}]
@@ -1392,7 +1401,7 @@ def apply_page_look():
 
 def chat_page():
     """
-    The Chat page: header, sidebar (persona, files, settings), messages, quick actions, chat input.
+    The Chat page: header, messages, quick actions, chat input (the left panel is drawn by main()).
 
     Inputs:
         None.
@@ -1401,7 +1410,6 @@ def chat_page():
         None.
     """
     global HERO
-    render_sidebar(load_secrets())
     apply_page_look()
     HERO = st.empty()
     HERO.markdown(hero_html(), unsafe_allow_html=True)
@@ -1441,7 +1449,8 @@ def sync_google_sign_in():
 
 def build_pages():
     """
-    The pages this visitor may open: Sign in (signed out), or Chat, Anuvāda (translation), My account and -
+    The pages this visitor may open: Sign in (signed out), or Chat, अनुवाद (translation), Calculator, Strong password,
+    Roll dice, World clock, My account and -
     for admins - Admin.
 
     Inputs:
@@ -1456,9 +1465,19 @@ def build_pages():
                              "or reset a forgotten password.")]
     pages = [st.Page(chat_page, title="Chat", icon=":material/chat:", default=True,
                      help="Talk to the assistant: questions, maths, time, passwords, QR codes and your own files."),
-             st.Page("app_pages/translate.py", title="Anuvāda", icon="🪔",
-                     help="Translate between the 22 Indian languages, English, Russian, Chinese, Japanese, French and "
-                          "more; detect languages and change scripts. In the Vedic look."),
+             st.Page("app_pages/translate.py", title="अनुवाद", icon="🪔",
+                     help="Translate between 21 Indian languages, English, Russian, Chinese, Japanese, French and "
+                          "more, and change scripts. In the Vedic look."),
+             st.Page("app_pages/calculator.py", title="Calculator", icon=":material/calculate:",
+                     help="Every maths, physics, chemistry and computer-science calculator, primary school to PhD, "
+                          "with a ready-filled form. Worked out by the toolbox: no AI, no tokens."),
+             st.Page("app_pages/password.py", title="Strong password", icon=":material/password:",
+                     help="Make passwords, passphrases and PINs with the secure random generator, or check how "
+                          "strong a password is. Nothing is sent to an AI or saved."),
+             st.Page("app_pages/dice.py", title="Roll dice", icon=":material/casino:",
+                     help="Roll any number of dice with any number of sides; see the total and the chances."),
+             st.Page("app_pages/world_clock.py", title="World clock", icon=":material/schedule:",
+                     help="The time now in the cities you choose, and a converter between time zones."),
              st.Page("app_pages/account.py", title="My account", icon=":material/account_circle:",
                      help="Your token allowance and usage, requests for more tokens, profile, look, password "
                           "and earlier conversations.")]
@@ -1499,6 +1518,10 @@ def main():
         model_ui.apply_starting_choice()          # the account's saved AI model (or the admin's defaults)
     page = st.navigation(build_pages(), position="top")
     if st.session_state.get("user"):
+        try:                                      # the same left panel on every page
+            render_sidebar(load_secrets(), chat=page.title == "Chat")
+        except Exception as error:                # a broken panel must not hide the page itself
+            st.sidebar.error(f"The left panel could not be shown: {type(error).__name__}: {str(error)[:200]}")
         session.account_box()
     page.run()
 

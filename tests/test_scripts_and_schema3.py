@@ -183,7 +183,7 @@ try:
         connection.execute("INSERT INTO users (email, is_verified, role, status, created_at) VALUES "
                            "('old@example.com', 1, 'user', 'active', '2026-01-01 00:00:00')")
     old_engine = database.get_engine(f"sqlite:///{old.as_posix()}")
-    check("schema version", database.init_db(old_engine), 3)
+    check("schema version", database.init_db(old_engine), database.SCHEMA_VERSION)
     with sqlite3.connect(old) as connection:
         columns = [row[1] for row in connection.execute("PRAGMA table_info(users)")]
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}

@@ -66,8 +66,9 @@ INSTALL_HINT = ("Install cloudflared:  Windows: winget install --id Cloudflare.c
                 "macOS: brew install cloudflared   Linux: see https://developers.cloudflare.com/"
                 "cloudflare-one/connections/connect-networks/downloads/  - or run: python share_app.py --download")
 # Never put these in a zip that is shared (secrets, personal files, local data, caches)
-ZIP_EXCLUDE_DIRS = {".venv", "venv", "__pycache__", ".cache", "Archive", "data", ".git", ".idea", ".vscode",
+ZIP_EXCLUDE_DIRS = {".venv", "venv", "__pycache__", ".cache", "Archive", ".git", ".idea", ".vscode",
                     "Input_Files", "node_modules", ".pytest_cache"}
+ZIP_EXCLUDE_TOP_DIRS = {"data"}        # only the project's own data/ folder (toolbox/anuvada/data is code data)
 ZIP_EXCLUDE_FILES = {".env", "secrets.toml", "avatar_gallery.html"}
 ZIP_EXCLUDE_SUFFIXES = {".pyc", ".db", ".db-wal", ".db-shm", ".key", ".log", ".zip"}
 
@@ -339,6 +340,8 @@ def _include(path, root):
     """
     relative = path.relative_to(root)
     if any(part in ZIP_EXCLUDE_DIRS for part in relative.parts[:-1]):
+        return False
+    if len(relative.parts) > 1 and relative.parts[0] in ZIP_EXCLUDE_TOP_DIRS:
         return False
     if path.name in ZIP_EXCLUDE_FILES or path.suffix.lower() in ZIP_EXCLUDE_SUFFIXES:
         return False

@@ -6,7 +6,7 @@ __pycache__/
 Archive/
 .streamlit/secrets.toml
 Output_Files/avatar_gallery.html
-data/
+/data/
 Output_Files/model_benchmark.json
 Output_Files/model_benchmark.tmp
 # chats saved with /export (may contain private conversations)

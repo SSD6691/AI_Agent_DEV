@@ -2,7 +2,7 @@
 tests/test_literature.py
 
 Tests for the literature catalogue and its free texts (toolbox/literature), the terminal commands and chat tools
-(assistant_5.py) and the Literature tabs of the web app:
+(assistant_5.py) and the web app (Admin → Literature; no Literature tab on the अनुवाद page any more):
   - catalogue: every language module loads, validate_catalogue() finds no problems, about 210 cards, the merged
     duplicates, the two Mrityunjay books, unverified cards without invented details, Urdu added
   - finding works by id, title, alias, native script and close spelling; catalogue search; helpful errors
@@ -14,10 +14,10 @@ Tests for the literature catalogue and its free texts (toolbox/literature), the 
   - search: words in every script, accents, Chinese / Japanese pairs, work and source filters, own copies,
     empty / long queries
   - quiz, the grounded "Ask the Rishi" request (card + numbered passages, data markers, unverified warning)
-  - LITERATURE.md matches the catalogue
+  - LITERATURE.md is no longer kept; the catalogue document is still made on demand
   - /books (summary, language, search, texts, passages, quiz, add), /book, /ask-book, the two chat tools and
     their tool line, the web chat refusing /books download for visitors
-  - the Literature tab of the Anuvāda page (card, free-text search, Ask the Rishi, quiz) and Admin → Literature
+  - the Literature tab is no longer on the अनुवाद page; Admin → Literature
 
 Everything runs offline: texts are written into a temporary LITERATURE_DIR, the network and the AI are
 stand-ins.
@@ -388,10 +388,14 @@ try:
           (True, ["Bhagavad Gita (Arnold) · Chapter II · ¶1"]))
     check("passages sent", "Let right deeds be thy motive" in ai.requests[-1][1]["content"], True)
 
-    # ---------------- LITERATURE.md ----------------
-    document = (Path(PROJECT_ROOT) / "LITERATURE.md").read_text(encoding="utf-8")
-    year = int(re.search(r"Status column as of (\d{4})", document).group(1))
-    check("LITERATURE.md matches the catalogue", document == lit.catalogue_markdown(year), True)
+    # ---------------- the catalogue document (LITERATURE.md removed) ----------------
+    check("LITERATURE.md is no longer kept in the project", (Path(PROJECT_ROOT) / "LITERATURE.md").exists(), False)
+    document = lit.catalogue_markdown(2026)
+    check("the catalogue document is still made on demand", ("Status column as of 2026" in document,
+                                                              "Bhagavad" in document), (True, True))
+    raises("writing needs a path", lit.write_catalogue_markdown, errors=(ValueError,))
+    written = lit.write_catalogue_markdown(Path(TEMP) / "catalogue.md", 2026)
+    check("written where asked", written.read_text(encoding="utf-8"), document)
 
     # ---------------- terminal commands and chat tools ----------------
     check("/books", "217 works" in a5.handle_command("/books") or "works in 22 languages" in a5.handle_command("/books"),
@@ -421,7 +425,7 @@ try:
     check("literature questions pick the language tools",
           bool(a5.TOOL_GROUP_PATTERNS["languages"].search("who wrote Godaan?")), True)
 
-    # ---------------- web: Anuvāda → Literature, Admin → Literature ----------------
+    # ---------------- web: no Literature tab on the अनुवाद page; Admin → Literature ----------------
     from streamlit.testing.v1 import AppTest
     from toolbox import auth, database
     at = AppTest.from_file(APP_FILE, default_timeout=120)
@@ -430,18 +434,7 @@ try:
     at.run()
     at.switch_page("app_pages/translate.py").run()
     check("page runs", [e.value for e in at.exception], [])
-    check("literature tab", any(t.label == "📚 Literature" for t in at.tabs), True)
-    at.selectbox(key="lit_lang").set_value("sanskrit").run()
-    at.selectbox(key="lit_work").set_value("bhagavad_gita").run()
-    page = "\n".join(str(getattr(e, "value", "") or getattr(e, "body", "")) for e in at.html)
-    check("card shown", ("Bhagavad Gita" in page, "भगवद्गीता" in page, "Public domain" in page), (True, True, True))
-    at.text_input(key="lit_query").set_value("right deeds").run()
-    page = "\n".join(str(getattr(e, "value", "") or getattr(e, "body", "")) for e in at.html)
-    check("free-text search on the page", "Chapter II" in page, True)
-    at.text_input(key="lit_question").set_value("What does the Gita teach about duty?").run()
-    at.button(key="lit_ask").click().run()
-    check("Rishi answer on the page", at.session_state["lit_answer"]["answer"], "The Song Celestial teaches duty [1].")
-    check("quiz shown", len([r for r in at.radio if r.key and r.key.startswith("lit_quiz_")]), 5)
+    check("the Literature tab is no longer on the अनुवाद page", any(t.label == "📚 Literature" for t in at.tabs), False)
     check("no errors on the page", [e.value for e in at.exception], [])
     chat = AppTest.from_file(APP_FILE, default_timeout=120)
     chat.session_state["_test_chain"] = make_chain(FakeAI("The Gita teaches duty."))

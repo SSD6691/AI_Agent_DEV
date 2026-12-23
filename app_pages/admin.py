@@ -19,9 +19,11 @@ Tabs:
     Literature        - the free public-domain texts of the literature catalogue: status and download
                         (parallel, with a progress bar; recorded in the audit log).
     Languages         - translations by language pair and engine; the latest literature questions.
-    Translation engines - fonts for downloads (the optional Chinese / Japanese / Korean ... fonts), and the
-                        optional offline translator IndicTrans2: packages, token, models, device and
-                        downloading the models (both recorded in the audit log).
+    Translation engines - the rules-first translator (toolbox/anuvada): the Sanskrit data and dictionary
+                        (status, set-up), the phrase book, saved AI answers (count, clear) and approved
+                        translations; fonts for downloads (the optional Chinese / Japanese / Korean ... fonts),
+                        and the optional offline translator IndicTrans2: packages, token, models, device and
+                        downloading the models (all recorded in the audit log).
 
 Accounts become admins through ADMIN_EMAILS (comma-separated e-mails in the secrets / .env) or
 here, by another admin. This file is run by st.navigation (app.py) as a page script.
@@ -372,7 +374,7 @@ def literature_tab(admin):
     """
     rows = literature_texts.text_status()
     st.caption("Only public-domain texts are offered (Project Gutenberg). They are saved in data/literature on "
-               "this server, which is never committed. Visitors search them in Anuvāda → Literature.")
+               "this server, which is never committed. Visitors search them in the chat (/books passages, /ask-book).")
     st.dataframe([{"text": r["title"], "language": r["language"], "works": ", ".join(r["works"]) or "related",
                    "downloaded": "✓" if r["present"] else "–", "KB": r["bytes"] // 1024} for r in rows],
                  hide_index=True, key="lit_admin_table")
@@ -456,9 +458,9 @@ def fonts_section(admin):
     st.divider()
 
 
-def engines_tab(admin):
+def rules_section(admin):
     """
-    The translation engines: the optional offline IndicTrans2 (status and model downloads).
+    The rules-first translator: what is installed, the set-up, saved answers and approved translations.
 
     Inputs:
         admin (dict): The signed-in admin.
@@ -466,6 +468,63 @@ def engines_tab(admin):
     Returns:
         None.
     """
+    from toolbox.anuvada import lexicon, pipeline, sanskrit
+    st.markdown("**📏 Rules first** – every translation is worked out by rules before IndicTrans2 or the AI: the "
+                "phrase book, approved translations, Sanskrit sandhi-viccheda with grammar and meanings, "
+                "dictionaries. The AI's answers are kept, so the same text always gives the same translation.")
+    info = pipeline.status()
+    words = info["lexicon"]["counts"]
+    stats = database.translation_cache_stats()
+    approved = len(database.list_translation_memory(limit=10_000))
+    st.dataframe([
+        {"part": "Sanskrit word list and sandhi rules (vidyut, MIT)",
+         "status": "ready" if info["sanskrit"]["ready"] else info["sanskrit"]["reason"]},
+        {"part": "Monier-Williams dictionary (CC BY-NC-SA 3.0, non-commercial)",
+         "status": f"{words.get('sanskrit · Monier-Williams', 0):,} headwords" if words else "not built"},
+        {"part": "Project phrase book (verses and phrases)", "status": f"{info['phrases']} entries"},
+        {"part": "Saved AI answers", "status": f"{stats['answers']:,} kept · used again {stats['hits']:,} times"},
+        {"part": "Approved translations", "status": f"{approved:,}"}], hide_index=True, key="rules_table")
+    left, right = st.columns(2)
+    if left.button("Set up the Sanskrit data", icon=":material/download:", key="rules_setup",
+                   disabled=info["sanskrit"]["ready"] and bool(words),
+                   help="Downloads vidyut's data (about 80 MB) and builds the Monier-Williams dictionary (about 50 MB)."):
+        try:
+            with st.spinner("Downloading and building (about a minute)…"):
+                if not sanskrit.ready():
+                    sanskrit.setup()
+                built = lexicon.build_monier_williams()
+            database.audit(admin["id"], "anuvada_setup", details=f"{built['headwords']} headwords")
+            st.success(f"Ready: {built['headwords']:,} dictionary headwords.")
+        except ToolboxError as error:
+            st.error(str(error))
+    if right.button("Clear saved answers", icon=":material/delete_sweep:", key="rules_clear_cache",
+                    disabled=not stats["answers"],
+                    help="The next translation of every text asks the AI again (for example after changing the model)."):
+        removed = database.clear_translation_cache()
+        database.audit(admin["id"], "clear_translation_cache", details=f"{removed} answers")
+        st.success(f"Removed {removed:,} saved answers.")
+    if approved:
+        with st.expander(f"Approved translations ({approved})", icon=":material/task_alt:"):
+            st.dataframe([{"from": r["source"], "to": r["target"], "text": r["source_text"][:120],
+                           "translation": r["target_text"][:120], "at": _when(r["at"])}
+                          for r in database.list_translation_memory(limit=200)], hide_index=True, key="rules_memory")
+    st.divider()
+
+
+def engines_tab(admin):
+    """
+    The translation engines: the rules-first translator, fonts, and the optional offline IndicTrans2.
+
+    Inputs:
+        admin (dict): The signed-in admin.
+
+    Returns:
+        None.
+    """
+    try:
+        rules_section(admin)
+    except Exception as error:                         # the rules section must not hide the rest of the tab
+        st.error(f"The rules section could not be shown: {type(error).__name__}: {str(error)[:200]}")
     fonts_section(admin)
     info = indictrans.status()
     st.markdown("**IndicTrans2** (AI4Bharat, MIT licence) translates between the 22 Indian languages and English "

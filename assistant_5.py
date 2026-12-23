@@ -3788,15 +3788,10 @@ def _ai_client():
         None (reads STATE["chain"]).
 
     Returns:
-        object: The provider chain.
-
-    Raises:
-        ToolboxError: If no AI provider is configured.
+        object | None: The provider chain, or None when no AI is configured (the translator's rules may still
+                       answer; it raises a clear error when they cannot).
     """
-    client = STATE.get("chain")
-    if client is None:
-        raise ToolboxError("Translation needs an AI provider (OpenAI or Ollama) - none is configured.")
-    return client
+    return STATE.get("chain")
 
 
 def cmd_detect(rest):
@@ -3988,7 +3983,7 @@ def translate_command(client, text, web=False, model=None, show_progress=True):
     """
     options = parse_translate_command(text)
     recorder = STATE.get("recorder")
-    if recorder is not None:
+    if recorder is not None and client is not None:
         set_chain_context(client, recorder.chain_context("translate"))
 
     def progress(done, total):

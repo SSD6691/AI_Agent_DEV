@@ -22,7 +22,8 @@ Tables (see TABLES below for every column):
     conversations, messages, tool_calls, uploaded_files, generated_items,
     learned_tools, audit_log, app_settings (admin choices such as the default AI model), translations (who
     translated what, between which languages, with which engine), literature_queries ("Ask the Rishi about
-    this work"), schema_version
+    this work"), translation_cache (AI and IndicTrans2 answers kept, so the same text always gives the same
+    translation), translation_memory (translations a visitor approved on the अनुवाद page), schema_version
 
 Rules:
     - Every write runs in a transaction. Token usage and the quota deduction are ONE
@@ -71,8 +72,9 @@ except ImportError:                       # pragma: no cover - a project require
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SQLITE_PATH = PROJECT_ROOT / "data" / "assistant5.db"
-SCHEMA_VERSION = 3                        # 2: preferred AI model per account + app_settings
+SCHEMA_VERSION = 4                        # 2: preferred AI model per account + app_settings
                                           # 3: translations, literature_queries, users.preferred_languages
+                                          # 4: translation_cache, translation_memory (rules-first translation)
 DEFAULT_QUOTA = 100_000                   # tokens for a new account (DEFAULT_TOKEN_QUOTA overrides)
 MAX_TEXT = 200_000                        # longest text stored in one column (messages, extracted text)
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+\-']+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
@@ -134,7 +136,7 @@ if SQLALCHEMY_AVAILABLE:
         sa.Column("avatar_settings", sa.JSON),
         sa.Column("preferred_provider", sa.String(16)),                         # auto | openai | ollama
         sa.Column("preferred_model", sa.String(80)),
-        sa.Column("preferred_languages", sa.JSON),                              # last Anuvāda target languages
+        sa.Column("preferred_languages", sa.JSON),                              # last अनुवाद target languages
         sa.Column("created_at", TS, nullable=False),
         sa.Column("last_login_at", TS))
 
@@ -312,6 +314,30 @@ if SQLALCHEMY_AVAILABLE:
         sa.Column("citations", sa.JSON),
         sa.Column("provider", sa.String(120)),
         sa.Column("at", TS, nullable=False, index=True))
+
+    translation_cache = sa.Table(
+        "translation_cache", metadata,
+        sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+        sa.Column("cache_key", sa.String(64), nullable=False, unique=True),   # sha256 of the request
+        sa.Column("source", sa.String(40)),
+        sa.Column("target", sa.String(60)),
+        sa.Column("engine", sa.String(120)),                                  # who answered first
+        sa.Column("translation", sa.Text, nullable=False),
+        sa.Column("notes", sa.Text),
+        sa.Column("hits", sa.Integer, nullable=False, default=0),
+        sa.Column("at", TS, nullable=False, index=True))
+
+    translation_memory = sa.Table(
+        "translation_memory", metadata,
+        sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+        sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="SET NULL")),
+        sa.Column("source", sa.String(40), nullable=False),
+        sa.Column("target", sa.String(40), nullable=False),
+        sa.Column("match_key", sa.String(64), nullable=False),               # sha256 of normalise.match_key()
+        sa.Column("source_text", sa.Text, nullable=False),
+        sa.Column("target_text", sa.Text, nullable=False),
+        sa.Column("at", TS, nullable=False),
+        sa.UniqueConstraint("source", "target", "match_key", name="translation_memory_pair"))
 
     TABLES = {table.name: table for table in metadata.sorted_tables}
 
@@ -2187,4 +2213,181 @@ def list_literature_queries(limit=50, engine=None):
     query = (sa.select(literature_queries, users.c.email)
              .select_from(literature_queries.join(users, users.c.id == literature_queries.c.user_id))
              .order_by(literature_queries.c.id.desc()).limit(_int(limit, "limit", 1)))
+    return _run(engine, lambda c: _rows(c.execute(query)))
+
+
+# ---------------------------------------------------------------------------
+# Rules-first translation: the answer cache and approved translations (schema 4)
+# ---------------------------------------------------------------------------
+def _digest(text):
+    """
+    A short fixed-length key for a long text.
+
+    Inputs:
+        text (str): Any text.
+
+    Returns:
+        str: The SHA-256 hex digest.
+    """
+    import hashlib
+    return hashlib.sha256(str(text or "").encode("utf-8")).hexdigest()
+
+
+def get_cached_translation(cache_key, engine=None):
+    """
+    A translation answered before for exactly the same request (and count the hit).
+
+    Inputs:
+        cache_key (str):        The request's key (see toolbox/anuvada/cache.py).
+        engine (Engine | None): Database engine.
+
+    Returns:
+        dict | None: {"translation", "notes", "engine", "at"} or None.
+    """
+    key = _text(cache_key, 64)
+
+    def work(connection):
+        """Read and count. Inputs: connection. Returns: dict | None."""
+        row = connection.execute(sa.select(translation_cache).where(translation_cache.c.cache_key == key)).first()
+        if row is None:
+            return None
+        connection.execute(translation_cache.update().where(translation_cache.c.id == row.id)
+                           .values(hits=(row.hits or 0) + 1))
+        return {"translation": row.translation, "notes": row.notes or "", "engine": row.engine or "", "at": row.at}
+    return _run(engine, work)
+
+
+def put_cached_translation(cache_key, source, target, engine_label, translation, notes="", engine=None):
+    """
+    Keep an answer so the same request gives the same translation next time (the first answer wins).
+
+    Inputs:
+        cache_key (str):          The request's key.
+        source (str | None):      Source language key.
+        target (str | None):      Target language key or name.
+        engine_label (str):       Who answered (e.g. "OpenAI gpt-6-luna").
+        translation (str):        The translation.
+        notes (str):              The AI's notes.
+        engine (Engine | None):   Database engine.
+
+    Returns:
+        bool: True when stored, False when an answer was already kept.
+    """
+    values = {"cache_key": _text(cache_key, 64), "source": _text(source, 40) or None, "target": _text(target, 60) or None,
+              "engine": _text(engine_label, 120) or None, "translation": _text(translation, MAX_STORED_TEXT),
+              "notes": _text(notes, 2000) or None, "hits": 0, "at": _now()}
+
+    def work(connection):
+        """Insert unless present. Inputs: connection. Returns: bool."""
+        exists = connection.execute(sa.select(translation_cache.c.id)
+                                    .where(translation_cache.c.cache_key == values["cache_key"])).first()
+        if exists:
+            return False
+        connection.execute(translation_cache.insert().values(**values))
+        return True
+    try:
+        return _run(engine, work)
+    except ToolboxError:                                # two threads stored the same answer at once: fine
+        return False
+
+
+def clear_translation_cache(engine=None):
+    """
+    Forget every kept answer (Admin, or after changing the AI model on purpose).
+
+    Inputs:
+        engine (Engine | None): Database engine.
+
+    Returns:
+        int: How many answers were removed.
+    """
+    return _run(engine, lambda c: c.execute(translation_cache.delete()).rowcount or 0)
+
+
+def translation_cache_stats(engine=None):
+    """
+    How many answers are kept and how often they were used again.
+
+    Inputs:
+        engine (Engine | None): Database engine.
+
+    Returns:
+        dict: {"answers": int, "hits": int}.
+    """
+    def work(connection):
+        """Count. Inputs: connection. Returns: dict."""
+        row = connection.execute(sa.select(sa.func.count(translation_cache.c.id),
+                                           sa.func.coalesce(sa.func.sum(translation_cache.c.hits), 0))).first()
+        return {"answers": int(row[0] or 0), "hits": int(row[1] or 0)}
+    return _run(engine, work)
+
+
+def save_translation_memory(user_id, source, target, match_key, source_text, target_text, engine=None):
+    """
+    Store (or replace) an approved translation for a text and language pair.
+
+    Inputs:
+        user_id (int | None):   Who approved it.
+        source (str):           Source language key.
+        target (str):           Target language key.
+        match_key (str):        normalise.match_key() of the source text.
+        source_text (str):      The original text.
+        target_text (str):      The approved translation.
+        engine (Engine | None): Database engine.
+
+    Returns:
+        dict: {"id", "source", "target"}.
+
+    Raises:
+        ToolboxError: For empty texts or a missing language.
+    """
+    if not str(source_text or "").strip() or not str(target_text or "").strip() or not match_key:
+        raise ToolboxError("An approved translation needs the original text and its translation.")
+    if not source or not target:
+        raise ToolboxError("An approved translation needs both languages.")
+    values = {"user_id": int(user_id) if user_id else None, "source": _text(source, 40), "target": _text(target, 40),
+              "match_key": _digest(match_key), "source_text": _text(source_text, MAX_STORED_TEXT),
+              "target_text": _text(target_text, MAX_STORED_TEXT), "at": _now()}
+
+    def work(connection):
+        """Replace any earlier approval of the same text and pair. Inputs: connection. Returns: dict."""
+        connection.execute(translation_memory.delete().where(
+            (translation_memory.c.source == values["source"]) & (translation_memory.c.target == values["target"])
+            & (translation_memory.c.match_key == values["match_key"])))
+        new_id = connection.execute(translation_memory.insert().values(**values)).inserted_primary_key[0]
+        return {"id": new_id, "source": values["source"], "target": values["target"]}
+    return _run(engine, work)
+
+
+def find_translation_memory(source, target, match_key, engine=None):
+    """
+    The approved translation of a text for a language pair.
+
+    Inputs:
+        source (str):           Source language key.
+        target (str):           Target language key.
+        match_key (str):        normalise.match_key() of the text.
+        engine (Engine | None): Database engine.
+
+    Returns:
+        dict | None: The row, or None.
+    """
+    query = sa.select(translation_memory).where(
+        (translation_memory.c.source == str(source)) & (translation_memory.c.target == str(target))
+        & (translation_memory.c.match_key == _digest(match_key)))
+    return _run(engine, lambda c: _row(c.execute(query).first()))
+
+
+def list_translation_memory(limit=100, engine=None):
+    """
+    Approved translations, newest first.
+
+    Inputs:
+        limit (int):            Most rows.
+        engine (Engine | None): Database engine.
+
+    Returns:
+        list[dict]: Rows.
+    """
+    query = sa.select(translation_memory).order_by(translation_memory.c.id.desc()).limit(_int(limit, "limit", 1))
     return _run(engine, lambda c: _rows(c.execute(query)))

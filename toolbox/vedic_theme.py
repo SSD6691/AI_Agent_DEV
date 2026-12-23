@@ -1,7 +1,7 @@
 """
 toolbox/vedic_theme.py
 
-The Vedic look of the Anuvāda (translation) page and of the Rishi role - original designs only.
+The Vedic look of the अनुवाद (Anuvāda, "translation") page and of the Rishi role - original designs only.
 
 What happens in this file:
   - Two looks (page palettes in toolbox/role_themes.py):
@@ -18,8 +18,17 @@ What happens in this file:
   - The diya: a small oil lamp whose flame flickers while the page works (no movement for visitors who
     prefer reduced motion).
   - Mottos: well-known public-domain sayings with their source and meaning, one per day.
-  - page_css(): extra styles for the Anuvāda page (manuscript-style double borders, the ॥ divider,
-    Noto fonts for the Indian scripts, right-to-left text for Urdu, Kashmiri and Sindhi).
+  - page_css(): extra styles for the अनुवाद page (manuscript-style double borders, the ॥ divider,
+    Noto fonts for the Indian scripts, right-to-left text for Urdu, Kashmiri and Sindhi, saffron tabs, cards
+    that lift a little under the pointer, a focus ring on the text boxes).
+  - The mantra watermark (watermark_css): a Vedic mantra in large, very faint Devanagari behind the whole page -
+    the Gāyatrī mantra at dawn, the Śānti mantra "ॐ सह नाववतु" at dusk (both public domain). It is drawn by
+    CSS (a fixed ::before layer of the page) so it never catches clicks, scrolls with nothing, is hidden from
+    screen readers, and its colour is chosen so that the page text keeps at least 7:1 contrast even where it
+    crosses the mantra (watermark_colour, checked by the tests).
+  - The header (header_html): a toran (a garland of mango leaves and marigold buds, an original drawing) along
+    its top edge, a large faint lotus on the right (it only darkens the gradient, so the white text keeps its
+    contrast), the emblem, ॥ अनुवाद ॥ and the motto of the day.
 
 Respect: only cultural symbols (ॐ, lotus, diya, palm-leaf manuscripts) are used - no images of deities.
 """
@@ -54,6 +63,22 @@ MOTTOS = [
 ]
 
 
+# The watermark mantras (public domain), one per look. "lines" are drawn one under the other.
+MANTRAS = {
+    "dawn": {"name": "Gāyatrī mantra", "source": "Ṛgveda 3.62.10",
+             "lines": ["ॐ भूर्भुवः स्वः", "तत्सवितुर्वरेण्यं", "भर्गो देवस्य धीमहि", "धियो यो नः प्रचोदयात् ॥"],
+             "meaning": "We meditate on the radiant light of the divine Savitṛ; may it awaken our minds."},
+    "dusk": {"name": "Śānti mantra", "source": "Taittirīya Upaniṣad 2.2",
+             "lines": ["ॐ सह नाववतु । सह नौ भुनक्तु ।", "सह वीर्यं करवावहै ।", "तेजस्वि नावधीतमस्तु मा विद्विषावहै ।",
+                       "ॐ शान्तिः शान्तिः शान्तिः ॥"],
+             "meaning": "May we be protected together, nourished together, and work with vigour together; may our "
+                        "study be bright; may we never quarrel. Peace, peace, peace."},
+}
+WATERMARK_SHARE = 0.10              # the most tint mixed into the page colour for the mantra letters
+TORAN_LEAF, TORAN_BUD = "#3F7D20", "#F59E0B"
+CARD_OPACITY = 0.9                  # cards let a little of the mantra show through (contrast checked in the tests)
+
+
 def register():
     """
     Add the dusk look to role_themes.THEMES as "vedic_night" (safe to call more than once).
@@ -70,7 +95,7 @@ def register():
 
 def look_for(time_of_day):
     """
-    The look key for the time-of-day switch on the Anuvāda page.
+    The look key for the time-of-day switch on the अनुवाद page.
 
     Inputs:
         time_of_day (str): "dawn" or "dusk" (anything else = dawn).
@@ -222,9 +247,137 @@ def pattern_uri(kind, colour, opacity=0.1):
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
 
+def _rgba(colour, alpha):
+    """
+    A "#RRGGBB" colour as CSS rgba() with some transparency.
+
+    Inputs:
+        colour (str):  "#RRGGBB".
+        alpha (float): 0 (clear) to 1 (solid).
+
+    Returns:
+        str: E.g. "rgba(255,251,242,0.9)".
+    """
+    r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({r},{g},{b},{alpha})"
+
+
+def mantra(dark=False):
+    """
+    The watermark mantra of a look.
+
+    Inputs:
+        dark (bool): The dusk look (Śānti mantra) instead of dawn (Gāyatrī mantra).
+
+    Returns:
+        dict: {"name", "source", "lines", "meaning"}.
+    """
+    return MANTRAS["dusk" if dark else "dawn"]
+
+
+def watermark_colour(dark=False):
+    """
+    The colour of the watermark letters: the page colour tinted with maroon (dawn) or lamp gold (dusk) - the
+    strongest tint up to WATERMARK_SHARE at which the page text keeps 7:1 and captions and links keep 4.5:1
+    where they cross the mantra.
+
+    Inputs:
+        dark (bool): Dusk colours.
+
+    Returns:
+        str: "#RRGGBB".
+    """
+    look = role_themes.get_theme(look_for("dusk" if dark else "dawn"))
+    tint = "#F59E0B" if dark else MAROON
+    share = WATERMARK_SHARE
+    while share > 0.02:
+        colour = role_themes.mix(look["bg"], tint, share)
+        if (role_themes.contrast_ratio(look["text"], colour) >= role_themes.TEXT_RATIO
+                and min(role_themes.contrast_ratio(look[k], colour) for k in ("muted", "link"))
+                >= role_themes.AA_RATIO):
+            return colour
+        share -= 0.005
+    return role_themes.mix(look["bg"], tint, 0.02)
+
+
+def _css_string(text):
+    """
+    A text as a CSS string (for the content property): quotes and backslashes escaped, line breaks as \\A.
+
+    Inputs:
+        text (str): The text.
+
+    Returns:
+        str: The quoted CSS string.
+    """
+    safe = str(text).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\A ")
+    return f'"{safe}"'
+
+
+def watermark_css(dark=False):
+    """
+    The mantra watermark behind the whole page.
+
+    Inputs:
+        dark (bool): Dusk (Śānti mantra) or dawn (Gāyatrī mantra).
+
+    Returns:
+        str: CSS rules (no <style> tag). The ::before layer is fixed, does not catch the pointer, and has empty
+             alternative text ("... / ''") so screen readers skip it.
+    """
+    words = _css_string("\n".join(mantra(dark)["lines"]))
+    colour = watermark_colour(dark)
+    return f"""[data-testid="stApp"] {{isolation:isolate;}}
+[data-testid="stAppViewContainer"], [data-testid="stMain"] {{background:transparent;}}
+[data-testid="stApp"]::before {{content:{words}; content:{words} / ""; position:fixed; inset:0; z-index:-1;
+  pointer-events:none; user-select:none; display:flex; align-items:center; justify-content:center;
+  padding:4rem 2rem 0 2rem; box-sizing:border-box; white-space:pre-line; text-align:center;
+  font-family:'Tiro Devanagari Sanskrit', 'Noto Sans Devanagari', serif; font-size:clamp(2.2rem, 6.5vw, 5.5rem);
+  line-height:1.45; color:{colour}; overflow:hidden;}}
+"""
+
+
+def toran_uri():
+    """
+    A toran (a garland of mango leaves with marigold buds) as a repeating SVG tile for the header's top edge.
+
+    Inputs:
+        None.
+
+    Returns:
+        str: "data:image/svg+xml;base64,..." (an original drawing).
+    """
+    leaf = (f'<path d="M0,0 Q5,8 0,16 Q-5,8 0,0 Z" fill="{TORAN_LEAF}"/>'
+            f'<path d="M0,1 L0,15" stroke="#C5E1A5" stroke-width=".6"/>')
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="26" viewBox="0 0 48 26">'
+           '<path d="M0,3 Q24,9 48,3" fill="none" stroke="#FDE68A" stroke-width="1.4"/>'
+           f'<g transform="translate(12,6)">{leaf}</g><g transform="translate(36,6)">{leaf}</g>'
+           f'<circle cx="24" cy="12" r="4" fill="{TORAN_BUD}"/><circle cx="24" cy="12" r="1.6" fill="#B45309"/>'
+           f'<circle cx="0" cy="9" r="3" fill="#FCD34D"/><circle cx="48" cy="9" r="3" fill="#FCD34D"/></svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+
+def lotus_shade_uri():
+    """
+    A large lotus drawn in black at low opacity, for the right side of the header (it darkens, never lightens,
+    so white text over it keeps its contrast).
+
+    Inputs:
+        None.
+
+    Returns:
+        str: "data:image/svg+xml;base64,...".
+    """
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100">'
+           + _petals(50, 50, 8, 46, 12, "#000000", 0.10) + _petals(50, 50, 8, 34, 9, "#000000", 0.08, rotate=22.5)
+           + '<circle cx="50" cy="50" r="9" fill="#000000" fill-opacity="0.10"/></svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+
 def header_html(dark=False, day=None):
     """
-    The Anuvāda page header: emblem, title in Devanagari and Latin, and the motto of the day.
+    The अनुवाद page header: emblem, the title in Devanagari only (the page's name is Sanskrit), and the motto of
+    the day.
 
     Inputs:
         dark (bool):                 Dusk colours.
@@ -236,22 +389,26 @@ def header_html(dark=False, day=None):
     look = role_themes.get_theme(look_for("dusk" if dark else "dawn"))
     h1, h2, h3 = look["hero"]
     saying = motto(day)
-    return (f'<div class="anuvada-hero" style="background:linear-gradient(120deg,{h1} 0%,{h2} 55%,{h3} 100%)">'
+    background = (f'url({toran_uri()}) repeat-x left top / 48px 26px, '
+                  f'url({lotus_shade_uri()}) no-repeat right -30px center / 190px 190px, '
+                  f'linear-gradient(120deg,{h1} 0%,{h2} 55%,{h3} 100%)')
+    return (f'<div class="anuvada-hero" style="background:{background}">'
             f'<img src="{emblem_data_uri(72, dark)}" alt="Om in a lotus" width="72" height="72">'
-            f'<div><div class="anuvada-title" lang="sa">॥ अनुवाद ॥ <span lang="en">Anuvāda</span></div>'
-            f'<div class="anuvada-sub">Translate between the 22 Indian languages, English and the world\'s '
-            f'languages</div>'
+            f'<div><div class="anuvada-title" lang="sa">॥ अनुवाद ॥</div>'
+            f'<div class="anuvada-sub">Translate and change scripts: 21 Indian languages, English and the '
+            f'world\'s languages</div>'
             f'<div class="anuvada-motto"><span lang="sa">{html.escape(saying["text"])}</span> · '
             f'<i>{html.escape(saying["iast"])}</i> — {html.escape(saying["meaning"])} '
             f'<span class="anuvada-source">({html.escape(saying["source"])})</span></div></div></div>')
 
 
-def page_css(dark=False):
+def page_css(dark=False, watermark=True):
     """
-    Extra styles for the Anuvāda page (on top of role_themes.css for the look).
+    Extra styles for the अनुवाद page (on top of role_themes.css for the look).
 
     Inputs:
-        dark (bool): Dusk colours.
+        dark (bool):      Dusk colours.
+        watermark (bool): Draw the mantra watermark behind the page.
 
     Returns:
         str: "<style>...</style>".
@@ -261,18 +418,33 @@ def page_css(dark=False):
     fonts_url = fonts.google_fonts_url(["devanagari", "bengali", "gurmukhi", "gujarati", "odia", "tamil", "telugu",
                                         "kannada", "malayalam", "ol_chiki", "meetei_mayek", "urdu", "sindhi"])
     border = look["border"]
+    accent, link = look["accent"], look["link"]
     return f"""<style>
 @import url('{fonts_url}');
-.anuvada-hero {{display:flex; gap:1rem; align-items:center; border-radius:18px; padding:1rem 1.25rem;
-  margin-bottom:.75rem; color:#FFFFFF; box-shadow:0 10px 26px rgba(0,0,0,.18);}}
-.anuvada-hero img {{flex:0 0 auto;}}
-.anuvada-title {{font-family:'Tiro Devanagari Sanskrit', serif; font-size:1.9rem; line-height:1.2; color:#FFFFFF;}}
+@import url('https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Sanskrit&display=swap');
+{watermark_css(dark) if watermark else ""}
+.anuvada-hero {{display:flex; gap:1rem; align-items:center; border-radius:18px; padding:1.9rem 1.4rem 1.1rem 1.4rem;
+  margin-bottom:.75rem; color:#FFFFFF; box-shadow:0 10px 26px rgba(0,0,0,.18); border:2px solid #FCD34D;}}
+.anuvada-hero img {{flex:0 0 auto; filter:drop-shadow(0 3px 6px rgba(0,0,0,.35));}}
+.anuvada-title {{font-family:'Tiro Devanagari Sanskrit', serif; font-size:2.3rem; line-height:1.2; color:#FFFFFF;
+  letter-spacing:.06em; text-shadow:0 2px 6px rgba(0,0,0,.35);}}
 .anuvada-title span {{font-size:1.2rem; opacity:.95;}}
 .anuvada-sub, .anuvada-motto {{color:#FFFFFF; font-size:.95rem;}}
 .anuvada-motto {{margin-top:.25rem;}}
 .anuvada-source {{opacity:.9; font-size:.85rem;}}
-.palm-card {{background:{look["surface"]}; color:{look["text"]}; border:3px double {border}; border-radius:14px;
-  padding:.8rem 1rem; margin:.4rem 0;}}
+.palm-card {{background:{_rgba(look["surface"], CARD_OPACITY)}; color:{look["text"]}; border:3px double {border}; border-radius:14px;
+  padding:.8rem 1rem; margin:.4rem 0; box-shadow:0 2px 10px rgba(0,0,0,{".35" if dark else ".07"});
+  transition:transform .15s ease, box-shadow .15s ease;}}
+.palm-card:hover {{transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,{".45" if dark else ".12"});}}
+@media (prefers-reduced-motion: reduce) {{.palm-card, .palm-card:hover {{transition:none; transform:none;}}}}
+[data-testid="stTabs"] button[role="tab"] p {{font-weight:600;}}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] p {{color:{link};}}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{background-color:{accent}; height:3px;}}
+[data-testid="stTabs"] [data-baseweb="tab-border"] {{background-color:{border};}}
+[data-testid="stTextArea"] textarea {{background:{look["surface"]}; color:{look["text"]};}}
+[data-testid="stTextArea"] textarea:focus {{box-shadow:0 0 0 2px {accent};}}
+.mantra-note {{text-align:center; color:{look["muted"]}; font-size:.85rem; margin-top:1.5rem;}}
+.mantra-note span[lang="sa"] {{font-family:'Tiro Devanagari Sanskrit', serif; font-size:1rem;}}
 .palm-card h4 {{margin:0 0 .35rem 0; color:{look["link"]}; font-family:'Tiro Devanagari Sanskrit', serif;}}
 .palm-card .roman {{color:{look["muted"]}; font-style:italic; margin-top:.35rem;}}
 .palm-card .engine {{color:{look["muted"]}; font-size:.8rem;}}
@@ -286,4 +458,26 @@ def page_css(dark=False):
 .letter-cell .letter {{font-size:1.7rem; line-height:1.4;}}
 .letter-cell .roman {{color:{look["muted"]}; font-size:.85rem;}}
 .letter-cell .ipa {{color:{look["muted"]}; font-size:.75rem;}}
+.script-grid {{display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:.6rem;}}
+.script-card {{margin:0;}}
+.script-card .where {{color:{look["muted"]}; font-size:.8rem; margin-bottom:.3rem;}}
+.script-card .approx {{color:{look["muted"]}; font-size:.9rem; cursor:help;}}
+.script-card .error {{color:#B3261E; font-size:.85rem;}}
+.script-card .indic-text {{font-size:1.15rem;}}
 </style>"""
+
+
+def mantra_note_html(dark=False):
+    """
+    The small line at the bottom of the page that names the watermark mantra and gives its meaning.
+
+    Inputs:
+        dark (bool): Dusk (Śānti mantra) or dawn (Gāyatrī mantra).
+
+    Returns:
+        str: HTML (fixed text only).
+    """
+    chosen = mantra(dark)
+    return (f'<div class="mantra-note">ॐ The mantra behind this page: <b>{html.escape(chosen["name"])}</b> '
+            f'({html.escape(chosen["source"])}) · <span lang="sa">{html.escape(chosen["lines"][0])}</span> … — '
+            f'{html.escape(chosen["meaning"])}</div>')

@@ -1,18 +1,23 @@
 """
 tests/test_translate_page.py
 
-Tests for the Vedic theme, the Rishi and the Anuvāda page (with a stand-in AI, no network):
+Tests for the Vedic theme, the Rishi and the अनुवाद (Anuvāda) page (with a stand-in AI, no network):
   - toolbox/vedic_theme.py: the dawn ("rishi") and dusk ("vedic_night") looks pass every contrast rule; the
     palm-leaf, lotus and mandala patterns; the OM-in-a-lotus emblem and the diya are valid SVG (the diya stops
     for reduced motion); the motto of the day; the header shows only fixed text; page styles load the fonts of
-    the Indian scripts
+    the Indian scripts; the header shows the name in Devanagari only
   - the Rishi: avatar theme (all 7 expressions, PNG), detected from "guru", "sage", "rishi"; the Rishi role in
     the everyday roles, its persona (tone only) and its emblem
   - webui/indic_fonts.py: lang codes, right-to-left Urdu, script fonts, HTML escaping
-  - app.py + app_pages/translate.py (Streamlit AppTest): the Anuvāda page is in the navigation; the Vedic look
-    and header; translating into two languages (cards with the right fonts, romanised line, Copy box,
-    downloads, history); the dusk switch; options (quality check); ⇄ swap; errors (no text, no target, no AI);
-    the script converter (detect, convert to Tamil and Ol Chiki, numbers in words and digits)
+  - app.py + app_pages/translate.py (Streamlit AppTest): the page is in the navigation as अनुवाद; only the
+    Translate and Script converter tabs; the Vedic look and header; translating into two languages (cards with
+    the right fonts, romanised line, Copy box, downloads, history); the dusk switch; options (quality check);
+    ⇄ swap; errors (no text, no target, no AI); Urdu is not offered (not in the lists, typed or detected Urdu
+    is refused without an AI call); the script converter (detect, convert to Tamil and Ol Chiki; Perso-Arabic
+    for Kashmiri and Sindhi; no Numbers section); rules first: a known verse answered by the rules (no AI call,
+    no "Mark as correct"), the word-meaning table and word-by-word line for Sanskrit, the AI given the word
+    analysis, "Mark as correct" and the approved translation used next time without the AI, text / Word / PDF
+    downloads, translating an uploaded file
 
 How to run (from any folder):  python tests/test_translate_page.py
 It needs no network and no AI model and prints "FAILURES: 0" when everything passes.
@@ -41,6 +46,7 @@ def _find_project_root():
 
 PROJECT_ROOT = _find_project_root()
 
+import base64
 import datetime
 import json
 import os
@@ -63,6 +69,7 @@ fails = 0
 APP_FILE = str(Path(PROJECT_ROOT) / "app.py")
 WORDS = {"Tamil": "வணக்கம் நண்பரே", "Hindi": "नमस्ते दोस्त", "French": "Bonjour l'ami", "English": "Hello friend",
          "Urdu": "سلام دوست"}
+ALL_REQUESTS = []                 # every request any stand-in AI client received (to prove "no AI call")
 
 
 def check(label, got, expected):
@@ -128,6 +135,7 @@ class TranslatorClient:
             object: A chat-completion-like response.
         """
         self.requests.append(messages)
+        ALL_REQUESTS.append(messages)
         system = messages[0]["content"]
         if "identify languages" in system:
             first = re.search(r"Likely: ([^,]+)", messages[-1]["content"])
@@ -206,11 +214,39 @@ try:
     check("motto rotates", vt.motto(datetime.date(2026, 1, 1)) != vt.motto(datetime.date(2026, 1, 2)), True)
     check("motto fields", sorted(vt.motto()), ["iast", "meaning", "source", "text"])
     header = vt.header_html()
-    check("header", ("अनुवाद" in header, "Anuvāda" in header, vt.motto()["meaning"] in header), (True, True, True))
+    check("header", ("अनुवाद" in header, "Anuvāda" in header, vt.motto()["meaning"] in header), (True, False, True))
     page_css = vt.page_css(True)
     check("page css fonts", all(name in page_css for name in ("Noto+Sans+Tamil", "Noto+Sans+Ol+Chiki",
                                                               "Noto+Nastaliq+Urdu")), True)
     check("page css double border", "double" in page_css, True)
+    # the mantra watermark and the new look
+    check("mantras", (vt.mantra()["name"], vt.mantra(True)["name"]), ("Gāyatrī mantra", "Śānti mantra"))
+    check("Gāyatrī lines", vt.mantra()["lines"][0], "ॐ भूर्भुवः स्वः")
+    for dark in (False, True):
+        look = rt.get_theme(vt.look_for("dusk" if dark else "dawn"))
+        mark = vt.watermark_colour(dark)
+        name = "dusk" if dark else "dawn"
+        check(f"{name}: text on the mantra >= 7:1", rt.contrast_ratio(look["text"], mark) >= 7, True)
+        check(f"{name}: captions and links on the mantra >= 4.5:1",
+              min(rt.contrast_ratio(look[k], mark) for k in ("muted", "link")) >= 4.5, True)
+        check(f"{name}: the mantra is faint", 1.05 <= rt.contrast_ratio(mark, look["bg"]) <= 1.35, True)
+        under_card = rt.mix(look["surface"], mark, 1 - vt.CARD_OPACITY)
+        check(f"{name}: card text over the mantra", (rt.contrast_ratio(look["text"], under_card) >= 7,
+                                                     rt.contrast_ratio(look["link"], under_card) >= 4.5), (True, True))
+        css_mark = vt.watermark_css(dark)
+        check(f"{name}: watermark css", (vt.mantra(dark)["lines"][-1] in css_mark, "pointer-events:none" in css_mark,
+                                         '/ ""' in css_mark, "position:fixed" in css_mark), (True, True, True, True))
+    check("watermark in page css", vt.mantra()["lines"][1] in vt.page_css(False), True)
+    check("watermark can be left out", vt.mantra()["lines"][1] in vt.page_css(False, watermark=False), False)
+    check("css string escapes", vt._css_string('a"b\\c\nd'), '"a\\"b\\\\c\\A d"')
+    check("toran and lotus shade", (valid_svg(base64.b64decode(vt.toran_uri().split(",")[1]).decode()),
+                                    "toran" not in header, vt.toran_uri()[:26] in header,
+                                    vt.lotus_shade_uri()[:26] in header), (True, True, True, True))
+    lotus_svg = base64.b64decode(vt.lotus_shade_uri().split(",")[1]).decode()
+    check("lotus shade only darkens", ("#000000" in lotus_svg, "#FFFFFF" in lotus_svg.upper()), (True, False))
+    note = vt.mantra_note_html(True)
+    check("mantra note", ("Śānti mantra" in note, "Taittirīya" in note, "Peace, peace, peace" in note),
+          (True, True, True))
 
     # ---------------- the Rishi ----------------
     for expression in avatar.EXPRESSIONS:
@@ -251,29 +287,52 @@ try:
     check("page runs", [e.value for e in at.exception], [])
     page = html_on_page(at)
     check("vedic look", rt.get_theme("rishi")["bg"] in page and "palm-card" in page, True)
-    check("header", "अनुवाद" in page and "Anuvāda" in page, True)
+    check("header", "अनुवाद" in page and "Anuvāda" not in page, True)
+    check("page name in Devanagari", 'title="अनुवाद"' in Path(APP_FILE).read_text(encoding="utf-8"), True)
     labels = [t.label for t in at.tabs]
-    check("tabs", [l for l in labels if l[0] in "🪔📜🔤🎯📚🔁"],
-          ["🪔 Translate", "📜 Grammar", "🔤 Alphabet", "🎯 Practice", "📚 Literature", "🔁 Script converter"])
+    check("only two tabs", [l for l in labels if l[0] in "🪔📜🔤🎯📚🔁"], ["🪔 Translate", "🔁 Script converter"])
+    check("no Urdu under To", "urdu" in at.multiselect(key="anuvada_to").options, False)
+    check("no Urdu under From", "urdu" in at.selectbox(key="anuvada_from").options, False)
+    check("no Numbers section", any(t.key == "anuvada_number" for t in at.text_input), False)
+    check("watermark toggle on", at.toggle(key="anuvada_watermark").value, True)
+    check("Gāyatrī behind the page", "तत्सवितुर्वरेण्यं" in html_on_page(at), True)
+    check("mantra named at the bottom", "Gāyatrī mantra" in html_on_page(at), True)
+    at.toggle(key="anuvada_watermark").set_value(False).run()
+    check("watermark switched off", ("तत्सवितुर्वरेण्यं" in html_on_page(at), "Gāyatrī mantra" in html_on_page(at)),
+          (False, False))
+    at.toggle(key="anuvada_watermark").set_value(True).run()
+    asked = len(ALL_REQUESTS)
+    at.text_area(key="anuvada_text").set_value("Hello friend")
+    at.multiselect(key="anuvada_to").set_value(["Urdu"])
+    button(at, "Translate").click().run()
+    check("typed Urdu refused", any("not offered" in w.value for w in at.warning), True)
+    at.text_area(key="anuvada_text").set_value("میں آج بازار جا رہا ہوں اور شام کو واپس آؤں گا۔ آپ کیسے ہیں؟")
+    at.multiselect(key="anuvada_to").set_value(["hindi"])
+    button(at, "Translate").click().run()
+    check("Urdu text refused", any("looks like Urdu" in w.value for w in at.warning), True)
+    check("no AI call for Urdu", len(ALL_REQUESTS), asked)
+    check("nothing translated", at.session_state["anuvada_history"], [])
+    at.text_area(key="anuvada_text").set_value("")
     button(at, "Translate").click().run()
     check("empty text warning", any("Type the text" in w.value for w in at.warning), True)
     at.text_area(key="anuvada_text").set_value("Hello friend, how are you today?")
-    at.multiselect(key="anuvada_to").set_value(["hindi", "urdu"])
+    at.multiselect(key="anuvada_to").set_value(["hindi", "tamil"])
     at.checkbox(key="anuvada_check").check()
     button(at, "Translate").click().run()
     check("no errors after translating", [e.value for e in at.exception], [])
     result = at.session_state["anuvada_result"]
-    check("two results", [r["target"] for r in result["results"]], ["hindi", "urdu"])
+    check("two results", [r["target"] for r in result["results"]], ["hindi", "tamil"])
     page = html_on_page(at)
-    check("cards", ("नमस्ते दोस्त" in page, "سلام دوست" in page, 'dir="rtl"' in page), (True, True, True))
+    check("cards", ("नमस्ते दोस्त" in page, "வணக்கம் நண்பரே" in page, 'lang="ta"' in page), (True, True, True))
     check("romanised line", "namaste dost" in page, True)
     check("quality check shown", any("Back into English" in str(c.value) for c in at.caption), True)
-    check("copy boxes", sum(1 for c in at.code if c.value in ("नमस्ते दोस्त", "سلام دوست")), 2)
+    check("copy boxes", sum(1 for c in at.code if c.value in ("नमस्ते दोस्त", "வணக்கம் நண்பரே")), 2)
     check("history", len(at.session_state["anuvada_history"]), 1)
     check("downloads", len(at.get("download_button")) >= 2, True)
     check("source caption", any("From **English**" in str(c.value) for c in at.caption), True)
 
     at.segmented_control(key="anuvada_time").set_value("dusk").run()
+    check("Śānti mantra at dusk", ("सह वीर्यं करवावहै" in html_on_page(at), "तत्सवितुर्वरेण्यं" in html_on_page(at)), (True, False))
     check("dusk look", rt.get_theme("vedic_night")["bg"] in html_on_page(at), True)
 
     at.multiselect(key="anuvada_to").set_value(["hindi"])
@@ -298,15 +357,55 @@ try:
     at.selectbox(key="anuvada_script_to").set_value("ol_chiki")
     button(at, "Convert the script").click().run()
     check("ol chiki shown", "Noto Sans Ol Chiki" in html_on_page(at), True)
-    at.text_input(key="anuvada_number").set_value("1234567").run()
-    check("number digits", "१२,३४,५६७" in html_on_page(at), True)
-    check("number words", any("बारह लाख" in str(m.value) for m in at.markdown), True)
-    at.selectbox(key="anuvada_number_lang").set_value("tamil").run()
-    check("tamil digits", "௧௨,௩௪,௫௬௭" in html_on_page(at), True)
-    check("tamil words", any("பன்னிரண்டு லட்சத்து" in str(m.value) for m in at.markdown), True)
-    at.selectbox(key="anuvada_number_lang").set_value("kannada").run()
-    check("words not ready note", any("so far" in str(c.value) for c in at.caption), True)
+    check("perso-arabic offered for Kashmiri and Sindhi",
+          "Perso-Arabic (Kashmiri, Sindhi)" in [at.selectbox(key="anuvada_script_to").format_func(o)
+                                                for o in at.selectbox(key="anuvada_script_to").options], True)
+    at.text_area(key="anuvada_script_text").set_value("میں آج بازار جا رہا ہوں اور شام کو واپس آؤں گا۔")
+    button(at, "Detect the language").click().run()
+    check("detected Urdu is not named as offered", any("not offered" in i.value for i in at.info), True)
     check("no errors at the end", [e.value for e in at.exception], [])
+
+    # ---------------- rules first on the page ----------------
+    from toolbox.anuvada import sanskrit as rules_sanskrit
+    at.text_area(key="anuvada_text").set_value("सत्यमेव जयते")
+    at.selectbox(key="anuvada_from").set_value("sanskrit")
+    at.multiselect(key="anuvada_to").set_value(["english"])
+    asked = len(ALL_REQUESTS)
+    button(at, "Translate").click().run()
+    check("verse: no AI call", len(ALL_REQUESTS), asked)
+    check("verse: answered by the rules", any("Worked out by rules" in str(c.value) for c in at.caption), True)
+    check("verse: no 'Mark as correct' for rule answers", at.button(key="anuvada_approve_0").disabled, True)
+    check("verse: three downloads (text, Word, PDF)", len(at.get("download_button")), 3)
+    at.text_area(key="anuvada_text").set_value("रामो वनं गच्छति")
+    button(at, "Translate").click().run()
+    check("sentence: translated by the AI", any("Translated by" in str(c.value) for c in at.caption), True)
+    if rules_sanskrit.ready():
+        table = next((df for df in at.dataframe if "stem / root" in df.value.columns), None)
+        check("word-meaning table", table is not None and "forest" in table.value["meaning"].tolist(), True)
+        check("word by word line", any("Word by word: Rāma | forest | to go" in str(c.value) for c in at.caption), True)
+        system = ALL_REQUESTS[-1][0]["content"]
+        check("the AI got the word analysis", "Word analysis by rules" in system, True)
+    at.button(key="anuvada_approve_0").click().run()
+    from toolbox import database as page_database
+    kept = page_database.list_translation_memory()
+    check("marked as correct", (kept[0]["source"], kept[0]["target"], kept[0]["source_text"]),
+          ("sanskrit", "english", "रामो वनं गच्छति"))
+    asked = len(ALL_REQUESTS)
+    button(at, "Translate").click().run()
+    check("approved translation used, no AI call", (len(ALL_REQUESTS), any("approved translation" in str(c.value)
+                                                                           for c in at.caption)), (asked, True))
+    at.segmented_control(key="anuvada_mode").set_value("file").run()
+    at.file_uploader(key="anuvada_file").set_value(("letter.txt", b"Hello friend", "text/plain")).run()
+    check("file read", (at.session_state["anuvada_upload"]["name"], at.session_state["anuvada_upload"]["text"]),
+          ("letter.txt", "Hello friend"))
+    check("file caption", any("letter.txt · 12 characters" in str(c.value) for c in at.caption), True)
+    at.multiselect(key="anuvada_to").set_value(["hindi"])
+    at.selectbox(key="anuvada_from").set_value("auto")
+    button(at, "Translate").click().run()
+    check("file translated", at.session_state["anuvada_result"]["results"][0]["text"], "नमस्ते दोस्त")
+    check("download named after the file", at.session_state["anuvada_last_name"], "letter_translated")
+    at.segmented_control(key="anuvada_mode").set_value("type").run()
+    check("no errors after the rules checks", [e.value for e in at.exception], [])
 
     # ---------------- no AI configured ----------------
     at2 = AppTest.from_file(APP_FILE, default_timeout=90)
@@ -314,9 +413,31 @@ try:
     at2.run()
     at2.session_state["chain"] = None
     at2.switch_page("app_pages/translate.py").run()
-    at2.text_area(key="anuvada_text").set_value("Hello friend")
+    at2.text_area(key="anuvada_text").set_value("Good evening, my dear friend")   # never translated before
     button(at2, "Translate").click().run()
     check("no AI message", any("not configured" in e.value for e in at2.error), True)
+
+    # ---------------- every script at once (no AI configured: rules only) ----------------
+    button(at2, "Try a śloka (Bhagavad Gītā 2.47)").click().run()
+    check("sample śloka", at2.session_state["anuvada_script_text"].startswith("कर्मण्येवाधिकारस्ते"), True)
+    at2.button(key="anuvada_convert_all").click().run()
+    every = at2.session_state["anuvada_all_result"]
+    check("every script: 43 cards, none failed", (len(every["results"]),
+                                                   [r["key"] for r in every["results"] if r.get("error")]), (43, []))
+    page_html = html_on_page(at2)
+    check("every script: Tamil, Greek, katakana, Brahmi on the page",
+          all(part in page_html for part in ("கர்மண்யேவாதிகாரஸ்தே", "Greek", "Japanese (katakana)", "Brahmi")), True)
+    check("every script: four groups", [t.label for t in at2.tabs if "(" in t.label],
+          ["21 Indian languages (14)", "Old Indian scripts (7)", "Scripts of other countries (17)",
+           "Latin letters (romanisations) (5)"])
+    check("every script: download", any(d.key == "anuvada_all_download" for d in at2.get("download_button")), True)
+    at2.selectbox(key="anuvada_script_to").set_value("greek")
+    button(at2, "Convert the script").click().run()
+    check("one foreign script", "καρμανιηβᾱ" in html_on_page(at2), True)
+    at2.text_area(key="anuvada_script_text").set_value("abc " * 1500)
+    at2.button(key="anuvada_convert_all").click().run()
+    check("every script: too long refused", any("5,000 characters" in e.value for e in at2.error), True)
+    check("no errors in the script converter", [e.value for e in at2.exception], [])
 
     for cached in list(database._engines.values()):
         cached.dispose()
